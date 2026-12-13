@@ -100,7 +100,7 @@ def register_admin_commands(app):
         pool_names = list(genre_pools.keys())
 
         for i in range(min(count, len(all_ml_users))):
-            ml_uid = all_ml_users[i]
+            ml_uid = int(all_ml_users[i])
             pool_name = pool_names[i % len(pool_names)]
             genres, lang = genre_pools[pool_name]
 
