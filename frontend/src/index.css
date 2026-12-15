@@ -256,8 +256,13 @@ img  { display: block; max-width: 100%; }
    DASHBOARD
    ═══════════════════════════════════════════════════════════════════════════ */
 .dashboard    { padding-top: 64px; }
-.hero         { position: relative; height: 520px; overflow: hidden; display: flex; align-items: flex-end; }
+.hero         { position: relative; height: 520px; overflow: hidden; display: flex; align-items: flex-end; background: radial-gradient(circle at 74% 40%, #30252b, #141414 60%); }
 .hero-bg      { position: absolute; inset: 0; background-size: cover; background-position: center top; }
+.hero-art     { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-art, .hero-content { animation: hero-enter .4s ease-out; }
+@keyframes hero-enter { from { opacity: 0; } to { opacity: 1; } }
+.hero-art-backdrop { object-fit: cover; object-position: center 32%; }
+.hero-art-poster { left: auto; width: min(49%, 620px); object-fit: contain; object-position: center; }
 .hero-grad    { position: absolute; inset: 0; background: linear-gradient(to right, rgba(20,20,20,.95) 0%, rgba(20,20,20,.5) 50%, transparent 100%), linear-gradient(to top, var(--bg) 0%, transparent 40%); }
 .hero-content { position: relative; padding: 0 48px 48px; max-width: 520px; }
 .hero-badge   { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--red); margin-bottom: 10px; }
@@ -265,7 +270,16 @@ img  { display: block; max-width: 100%; }
 .hero-meta    { font-size: 13px; color: var(--text-2); margin-bottom: 14px; display: flex; gap: 12px; }
 .hero-overview{ font-size: 14px; color: var(--text-2); margin-bottom: 20px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hero-actions { display: flex; gap: 12px; }
-@media (max-width: 768px) { .hero-content { padding: 0 16px 32px; max-width: 100%; } .hero { height: 400px; } }
+.hero-controls { position: absolute; right: 48px; bottom: 32px; display: flex; align-items: center; gap: 8px; z-index: 1; }
+.hero-control-button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; background: rgba(20,20,20,.7); color: #fff; cursor: pointer; }
+.hero-control-button:hover, .hero-control-button:focus-visible, .hero-control-button.active { background: var(--red); border-color: var(--red); }
+.hero-indicators { display: flex; align-items: center; gap: 2px; }
+.hero-indicator { width: 24px; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.hero-indicator::after { content: ''; display: block; width: 18px; height: 4px; margin: auto; border-radius: 4px; background: rgba(255,255,255,.5); }
+.hero-indicator.active::after, .hero-indicator:hover::after, .hero-indicator:focus-visible::after { background: var(--red); }
+@media (max-width: 768px) { .hero-content { padding: 0 16px 86px; max-width: 100%; } .hero { height: 480px; } .hero-controls { right: 16px; bottom: 18px; } }
+@media (max-width: 480px) { .hero-controls { gap: 4px; } .hero-control-button { width: 30px; height: 30px; } .hero-indicator { width: 18px; } .hero-indicator::after { width: 12px; } }
+@media (prefers-reduced-motion: reduce) { .hero-art, .hero-content { animation: none; } }
 .dash-content { padding: 40px 48px; }
 @media (max-width: 768px) { .dash-content { padding: 24px 16px; } }
 
@@ -316,7 +330,9 @@ img  { display: block; max-width: 100%; }
 .success-msg      { font-size: 13px; color: var(--green); }
 
 /* ── Movie List Editor (profile) ─────────────────────────────────────── */
-.movie-list-editor { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; max-height: 320px; overflow-y: auto; }
+.movie-list-editor { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.movie-list-summary, .movie-list-status { color: var(--text-2); font-size: 13px; margin: 12px 0; }
+.movie-list-pages { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13px; }
 .movie-list-item   { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--bg-3); border-radius: var(--r); }
 .movie-list-poster { width: 32px; height: 48px; object-fit: cover; border-radius: 4px; background: var(--bg); flex-shrink: 0; }
 .movie-list-poster.placeholder { background: linear-gradient(135deg, var(--bg), var(--bg-3)); }
