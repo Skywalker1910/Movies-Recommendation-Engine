@@ -131,6 +131,8 @@ python run.py
 
 API runs at `http://localhost:5000`. Health check: `GET /health`.
 
+To create six varied local demo accounts, run `python scripts/seed_demo_users.py` from the repository root. The command prints the account names and password. Demo profiles exercise cold-start recommendations; they do not change the trained MovieLens models.
+
 ### Frontend
 
 ```bash

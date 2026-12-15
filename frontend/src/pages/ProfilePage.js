@@ -34,6 +34,7 @@ const LANGUAGES = [
 ];
 
 const FREQ_LABELS = { daily: 'Every day', weekly: 'A few times a week', monthly: 'A few times a month' };
+const MOVIES_PER_PAGE = 20;
 
 function useSubmit(fn) {
   const [loading, setLoading] = useState(false);
@@ -50,21 +51,32 @@ function useSubmit(fn) {
 
 function MovieListEditor({ movieIds, onRemove, emptyText }) {
   const [movies, setMovies] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const totalPages = Math.ceil((movieIds?.length || 0) / MOVIES_PER_PAGE);
+  const currentPage = Math.min(page, Math.max(totalPages, 1));
+  const pageIds = movieIds?.slice((currentPage - 1) * MOVIES_PER_PAGE, currentPage * MOVIES_PER_PAGE) || [];
+  const pageKey = pageIds.join(',');
 
   useEffect(() => {
-    if (!movieIds?.length) { setLoading(false); return; }
-    moviesAPI.getBatch(movieIds)
-      .then(r => setMovies(r.data))
-      .catch(() => setMovies([]))
-      .finally(() => setLoading(false));
-  }, [movieIds]);
+    if (!pageKey) { setMovies([]); setLoading(false); return; }
+    let active = true;
+    setLoading(true);
+    moviesAPI.getBatch(pageKey.split(',').map(Number))
+      .then(r => { if (active) setMovies(r.data); })
+      .catch(() => { if (active) setMovies([]); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [pageKey]);
 
-  if (loading) return <div style={{ color: 'var(--text-2)', fontSize: 13, padding: 12 }}>Loading...</div>;
-  if (!movies.length) return <div style={{ color: 'var(--text-2)', fontSize: 13, padding: 12 }}>{emptyText}</div>;
+  if (!movieIds?.length) return <div style={{ color: 'var(--text-2)', fontSize: 13, padding: 12 }}>{emptyText}</div>;
 
   return (
-    <div className="movie-list-editor">
+    <>
+    <div className="movie-list-summary">{movieIds.length} movies · Page {currentPage} of {totalPages}</div>
+    {loading ? <div className="movie-list-status">Loading movies...</div> : movies.length === 0
+      ? <div className="movie-list-status">Movie details could not be loaded for this page.</div>
+      : <div className="movie-list-editor">
       {movies.map(m => (
         <div key={m.id} className="movie-list-item">
           {m.poster_url
@@ -80,7 +92,13 @@ function MovieListEditor({ movieIds, onRemove, emptyText }) {
           </button>
         </div>
       ))}
-    </div>
+    </div>}
+    {totalPages > 1 && <div className="movie-list-pages">
+      <button className="btn btn-secondary btn-sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+      <span>{currentPage} / {totalPages}</span>
+      <button className="btn btn-secondary btn-sm" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
+    </div>}
+    </>
   );
 }
 

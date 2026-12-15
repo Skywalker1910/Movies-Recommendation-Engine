@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Play, Star } from 'lucide-react';
+import { Sparkles, Play, Star, ChevronLeft, ChevronRight, Pause } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import MovieCard from '../components/MovieCard';
 import { SkeletonRow } from '../components/SkeletonCard';
@@ -12,11 +12,14 @@ const SECTIONS = [
   { section: 'favorites',   title: 'Based on Your Favourites', accent: false },
   { section: 'trending',    title: 'Trending Now',          accent: false },
 ];
+const HERO_LIMIT = 7;
+const HERO_INTERVAL_MS = 7000;
 
 function useRecs(section) {
   const [data, setData]   = useState([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
+    if (!section) return;
     moviesAPI.recommendations(section, 20)
       .then(r => setData(r.data))
       .catch(() => setData([]))
@@ -25,8 +28,9 @@ function useRecs(section) {
   return { data, loading };
 }
 
-function RecSection({ section, title, accent }) {
-  const { data, loading } = useRecs(section);
+function RecSection({ section, title, accent, results }) {
+  const ownResults = useRecs(section === 'recommended' ? null : section);
+  const { data, loading } = results || ownResults;
   return (
     <div className="section">
       <div className="section-hdr">
@@ -49,37 +53,69 @@ function RecSection({ section, title, accent }) {
 export default function DashboardPage() {
   const navigate    = useNavigate();
   const { user }    = useAuth();
-  const [hero, setHero] = useState(null);
+  const recommended = useRecs('recommended');
+  const [fallbackHero, setFallbackHero] = useState(null);
+  const [failedArtwork, setFailedArtwork] = useState([]);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const heroMovies = recommended.data
+    .filter(movie => movie.backdrop_url || movie.poster_url)
+    .slice(0, HERO_LIMIT);
+  const slides = heroMovies.length ? heroMovies : [recommended.data[0] || fallbackHero].filter(Boolean);
+  const featured = slides[heroIndex % slides.length] || null;
+  const artwork = [featured?.backdrop_url, featured?.poster_url]
+    .find(url => url && !failedArtwork.includes(url));
 
   useEffect(() => {
-    moviesAPI.trending(1)
-      .then(r => r.data[0] && setHero(r.data[0]))
-      .catch(() => {});
+    if (!window.matchMedia) return;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setReducedMotion(preference.matches);
+    updatePreference();
+    preference.addEventListener('change', updatePreference);
+    return () => preference.removeEventListener('change', updatePreference);
   }, []);
+
+  useEffect(() => {
+    if (slides.length < 2 || paused || hovered || focusWithin || reducedMotion) return;
+    const timer = window.setInterval(() => setHeroIndex(index => (index + 1) % slides.length), HERO_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [slides.length, heroIndex, paused, hovered, focusWithin, reducedMotion]);
+
+  useEffect(() => {
+    if (recommended.loading || recommended.data.length) return;
+    moviesAPI.trending(10)
+      .then(r => setFallbackHero(r.data.find(movie => movie.backdrop_url || movie.poster_url) || r.data[0] || null))
+      .catch(() => {});
+  }, [recommended.loading, recommended.data.length]);
+
+  useEffect(() => { setFailedArtwork([]); }, [featured?.id]);
 
   return (
     <div className="dashboard page-enter">
       <Navbar />
 
       {/* ── Hero banner ── */}
-      <div className="hero">
-        <div
-          className="hero-bg"
-          style={{ backgroundImage: hero?.backdrop_url ? `url(${hero.backdrop_url})` : 'none', background: !hero?.backdrop_url ? 'linear-gradient(135deg,#1a0a1e,#0d0d20)' : undefined }}
-        />
+      <div className="hero" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+        onFocusCapture={() => setFocusWithin(true)}
+        onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false); }}>
+        {artwork && <img className={`hero-art ${artwork === featured?.backdrop_url ? 'hero-art-backdrop' : 'hero-art-poster'}`}
+          key={`${featured.id}-${artwork}`} src={artwork} alt="" onError={() => setFailedArtwork(previous => [...previous, artwork])} />}
         <div className="hero-grad" />
-        <div className="hero-content">
-          <div className="hero-badge">Featured Film</div>
-          <h1 className="hero-title">{hero?.title ?? 'Your personalised cinema'}</h1>
+        <div className="hero-content" key={featured?.id || 'empty'}>
+          <div className="hero-badge">{recommended.data.length ? 'Picked for You' : 'Featured Film'}</div>
+          <h1 className="hero-title">{featured?.title ?? 'Your personalised cinema'}</h1>
           <div className="hero-meta">
-            {hero?.year   && <span>{hero.year}</span>}
-            {hero?.vote_average > 0 && <span><Star size={14} /> {hero.vote_average.toFixed(1)}</span>}
-            {hero?.genres?.[0] && <span>{hero.genres[0]}</span>}
+            {featured?.year   && <span>{featured.year}</span>}
+            {featured?.vote_average > 0 && <span><Star size={14} /> {featured.vote_average.toFixed(1)}</span>}
+            {featured?.genres?.[0] && <span>{featured.genres[0]}</span>}
           </div>
-          {hero?.overview && <p className="hero-overview">{hero.overview}</p>}
+          {featured?.overview && <p className="hero-overview">{featured.overview}</p>}
           <div className="hero-actions">
-            {hero && (
-              <button className="btn btn-primary" onClick={() => navigate(`/movie/${hero.id}`)}>
+            {featured && (
+              <button className="btn btn-primary" onClick={() => navigate(`/movie/${featured.id}`)}>
                 <Play size={14} /> More Info
               </button>
             )}
@@ -88,6 +124,21 @@ export default function DashboardPage() {
             </button>
           </div>
         </div>
+        {slides.length > 1 && <div className="hero-controls" aria-label="Featured recommendations">
+          <button className="hero-control-button" type="button" aria-label="Previous featured movie"
+            onClick={() => setHeroIndex(index => (index - 1 + slides.length) % slides.length)}><ChevronLeft size={19} /></button>
+          <div className="hero-indicators">
+            {slides.map((movie, index) => <button key={movie.id} type="button"
+              className={`hero-indicator ${index === heroIndex % slides.length ? 'active' : ''}`}
+              aria-label={`Show ${movie.title}`} aria-current={index === heroIndex % slides.length ? 'true' : undefined}
+              onClick={() => setHeroIndex(index)} />)}
+          </div>
+          <button className="hero-control-button" type="button" aria-label="Next featured movie"
+            onClick={() => setHeroIndex(index => (index + 1) % slides.length)}><ChevronRight size={19} /></button>
+          <button className={`hero-control-button ${paused ? 'active' : ''}`} type="button"
+            aria-label={paused ? 'Resume automatic rotation' : 'Pause automatic rotation'}
+            aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={16} /> : <Pause size={16} />}</button>
+        </div>}
       </div>
 
       {/* ── Recommendation rows ── */}
@@ -98,7 +149,7 @@ export default function DashboardPage() {
           </h2>
         )}
         {SECTIONS.map(s => (
-          <RecSection key={s.section} {...s} />
+          <RecSection key={s.section} {...s} results={s.section === 'recommended' ? recommended : undefined} />
         ))}
       </div>
     </div>
