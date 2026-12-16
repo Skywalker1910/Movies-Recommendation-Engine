@@ -3,9 +3,9 @@
   "name": "Movie Recommendation Engine",
   "icons": [
     {
-      "src": "favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "mre-logo.png",
+      "sizes": "1254x1254",
+      "type": "image/png"
     }
   ],
   "start_url": ".",
