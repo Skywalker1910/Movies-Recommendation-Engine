@@ -170,6 +170,7 @@ img  { display: block; max-width: 100%; }
   display: flex; flex-direction: column; justify-content: flex-end; padding: 10px;
 }
 .card:hover .card-overlay { opacity: 1; }
+.card:hover .card-body { visibility: hidden; }
 .card-overlay-title { font-size: 13px; font-weight: 700; }
 .card-overlay-tags  { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .card-tag  { background: rgba(229,9,20,.3); border: 1px solid rgba(229,9,20,.5); border-radius: 4px; font-size: 10px; padding: 1px 6px; color: #fff; }
