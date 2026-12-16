@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../api/api';
+import Brand from '../components/Brand';
 
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
@@ -31,7 +32,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="auth-bg page-enter">
       <div className="auth-card">
-        <div className="auth-logo">MRE</div>
+        <div className="auth-logo"><Brand /></div>
         <h1 className="auth-title">Reset password</h1>
         {complete ? (
           <>

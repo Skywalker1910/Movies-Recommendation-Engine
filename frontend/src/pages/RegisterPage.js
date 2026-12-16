@@ -4,6 +4,7 @@ import { X, Star, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { moviesAPI } from '../api/api';
 import PosterImage from '../components/PosterImage';
+import Brand from '../components/Brand';
 
 const GENRES = [
   'Action', 'Adventure', 'Animation', 'Comedy', 'Crime',
@@ -118,7 +119,7 @@ export default function RegisterPage() {
   return (
     <div className="auth-bg page-enter">
       <div className="auth-card" style={{ maxWidth: step === 2 ? 480 : 420 }}>
-        <div className="auth-logo">MRE</div>
+        <div className="auth-logo"><Brand /></div>
         <StepDots step={step} />
 
         {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}

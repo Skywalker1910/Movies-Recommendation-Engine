@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Brand from './Brand';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -25,7 +26,7 @@ export default function Navbar() {
 
   return (
     <nav className={`nav ${solid ? 'solid' : ''}`}>
-      <Link to="/dashboard" className="nav-logo">MRE</Link>
+      <Link to="/dashboard" className="nav-logo"><Brand /></Link>
 
       <div className="nav-links">
         <NavLink to="/dashboard" className={({ isActive }) => `nav-link nav-link-main ${isActive ? 'active' : ''}`}>
