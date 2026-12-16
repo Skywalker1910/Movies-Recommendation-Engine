@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import Brand from '../components/Brand';
 
 export default function LoginPage() {
   const { login }    = useAuth();
@@ -28,7 +29,7 @@ export default function LoginPage() {
   return (
     <div className="auth-bg page-enter">
       <div className="auth-card">
-        <div className="auth-logo">MRE</div>
+        <div className="auth-logo"><Brand /></div>
         <h1 className="auth-title">Welcome back</h1>
         <p className="auth-sub">Sign in to see your personalised recommendations.</p>
 
