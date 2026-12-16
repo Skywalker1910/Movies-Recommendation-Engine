@@ -1,6 +1,5 @@
 import React from 'react';
-import mark from '../assets/mre-mark.svg';
 
 export default function Brand() {
-  return <span className="brand"><img className="brand-mark" src={mark} alt="" /> <span>MRE</span></span>;
+  return <span className="brand"><img className="brand-mark" src={`${process.env.PUBLIC_URL}/mre-logo.png`} alt="" /> <span>MRE</span></span>;
 }
