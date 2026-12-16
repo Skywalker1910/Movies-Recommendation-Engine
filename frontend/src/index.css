@@ -104,7 +104,7 @@ img  { display: block; max-width: 100%; }
 .nav.solid { background: rgba(20,20,20,.95); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
 .nav-logo  { font-size: 22px; font-weight: 800; color: var(--red); letter-spacing: -0.5px; }
 .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 900; line-height: 1; color: var(--red); }
-.brand-mark { width: 31px; height: 31px; flex: none; }
+.brand-mark { width: 36px; height: 36px; object-fit: contain; flex: none; }
 .nav-links { display: flex; gap: 8px; align-items: center; }
 .nav-link  { font-size: 14px; color: var(--text-2); padding: 6px 12px; border-radius: var(--r); transition: color var(--t), background var(--t); }
 .nav-link:hover, .nav-link.active { color: #fff; background: rgba(255,255,255,.06); }
@@ -273,7 +273,7 @@ img  { display: block; max-width: 100%; }
 .landing-bottom-cta h2 { font-size: clamp(22px, 2.3vw, 30px); line-height: 1.2; max-width: 610px; margin-top: 8px; }
 .landing-footer { max-width: 1240px; margin: 0 auto; padding: 24px 32px 36px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 24px; color: var(--text-3); font-size: 12px; }
 .landing-footer .brand { font-size: 18px; }
-.landing-footer .brand-mark { width: 24px; height: 24px; }
+.landing-footer .brand-mark { width: 28px; height: 28px; }
 .landing-footer > a { margin-left: auto; color: var(--text-2); display: inline-flex; align-items: center; gap: 3px; }
 .landing-footer > a:hover { color: #fff; }
 @media (max-width: 900px) {
