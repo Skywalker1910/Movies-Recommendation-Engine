@@ -1,173 +1,92 @@
 # Movie Recommendation Engine
 
-A full-stack movie recommendation system powered by a hybrid ML pipeline combining collaborative filtering, neural networks, and content-based similarity. Built with Flask, React, and deployed on AWS EC2.
+<img src="frontend/public/mre-logo.png" alt="Movie Recommendation Engine logo" width="72" height="72">
 
-**Live demo:** [https://movies.adityamore.dev](https://movies.adityamore.dev)
+A graduate-level study of movie recommendation methods with a Flask API, React application, and small AWS EC2 deployment. The project began in **CPSC 8740: AI Receptive Software Engineering** in Fall 2024 and extends the [original course repository](https://github.com/Skywalker1910/Movies-Recommendation-Engine) with reproducible notebooks and a usable web application.
 
-## Overview
+**[Live application](https://movies.adityamore.dev)** · **[Documentation](documents/README.md)** · **[Local setup](documents/local_setup.md)**
 
-This project studies content-based, collaborative, latent-factor, neural, and hybrid approaches to movie recommendation. It includes the full data science workflow, reproducible experiments, serialized model artifacts, a Flask REST API, a React client, and production deployment with CI/CD.
+## Purpose
 
-The project originated as the final assignment for **CPSC 8740: AI Receptive Software Engineering** (Fall 2024) and has since been expanded into a comprehensive recommendation study with a production-grade application layer.
+The research compares content retrieval, memory-based collaborative filtering, matrix factorization, a neural recommender, and hybrid ranking. The application demonstrates how selected artifacts can serve recommendations when an account has little or no rating history. An account without a MovieLens user mapping receives content, genre, and popularity-based results; synthetic demo accounts do not retrain collaborative models.
 
-## Tech Stack
+## System at a glance
 
-| Layer | Technology |
-|-------|-----------|
-| **Frontend** | React 18, React Router v6, Axios |
-| **Backend** | Flask, SQLAlchemy, Flask-JWT-Extended, Flask-Bcrypt |
-| **ML Models** | FunkSVD, NeuMF (PyTorch), TF-IDF, Bayesian Popularity |
-| **External API** | TMDB (live poster/metadata enrichment) |
-| **Database** | SQLite (production), PostgreSQL (Docker dev) |
-| **Deployment** | AWS EC2 (t3.micro), Docker, nginx, gunicorn, Let's Encrypt SSL |
-| **CI/CD** | GitHub Actions (pytest + jest + Docker build validation + SSH deploy) |
-
-## Features
-
-- **Hybrid recommendations** — blends FunkSVD collaborative filtering, NeuMF neural scoring, TF-IDF content similarity, and Bayesian popularity ranking
-- **Personalized onboarding** — users select genres and favorite films during registration to seed recommendations
-- **Live TMDB enrichment** — movie posters, metadata, and cast info fetched in real-time with in-memory caching
-- **Watch history** — track watched movies and filter them from recommendations
-- **Admin dashboard** — isolated admin system with separate credentials for user management, model diagnostics, configuration versioning, and audit logging
-- **Lazy ML loading** — model artifacts load on first request to keep cold starts fast
-
-## System Architecture
-
-```text
-MovieLens, TMDB, IMDb
-          |
-          v
-9 Jupyter notebooks (EDA, preprocessing, modeling)
-          |
-          v
-Parquet datasets + serialized model artifacts (~200MB)
-          |
-          v
-Flask API (gunicorn) ---- SQLite
-          |
-          v
-nginx (reverse proxy + SSL + static files)
-          |
-          v
-React SPA ---- TMDB API (live enrichment)
+```mermaid
+flowchart LR
+    Sources[MovieLens, TMDB snapshot, IMDb] --> Notebooks[Research notebooks]
+    Notebooks --> Artifacts[Catalog and model artifacts]
+    Viewer[Movie viewer] --> Client[React routes and separate user/admin sessions]
+    Client --> Axios[Axios API clients]
+    Axios --> Proxy[nginx and TLS]
+    Proxy --> Auth[Flask account routes]
+    Proxy --> Movies[Flask movie routes]
+    Proxy --> Recs[Flask recommendation routes]
+    Proxy --> Admin[Flask admin routes]
+    Auth --> DB[(SQLite account and admin state)]
+    Admin --> DB
+    Movies --> Catalog[Catalog and TMDB enrichment]
+    Recs --> ML[Hybrid ML service]
+    ML --> Artifacts
+    ML --> Catalog
+    Admin --> ML
+    Catalog --> TMDB[TMDB API]
 ```
 
-## Repository Structure
+The notebooks produce offline model artifacts. The API loads them when recommendations are first requested, combines available signals, and enriches returned movies through TMDB. [System architecture](documents/system_architecture.md) explains the inference, authentication, catalog, and deployment subsystems. The [interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) provides a source-linked view of the repository modules.
 
-```text
-backend/                      Flask API, ML service, and admin system
-frontend/                     React 18 client (nginx in production)
-data_science/notebooks/       9 analysis and modeling notebooks
-deploy/                       EC2 setup script
-documents/                    Notebook documentation
-.github/workflows/            CI (test + build) and CD (deploy) pipelines
-docker-compose.yml            Development environment (PostgreSQL + Flask + React)
-docker-compose.prod.yml       Production environment (gunicorn + nginx + SSL)
-ARCHITECTURE.md               Detailed API surface and admin documentation
-```
+## Models and evidence
 
-## ML Methods
+| Method | Role in this project | Selected result |
+|---|---|---|
+| TF-IDF and cosine similarity | Similar films and favorite-film cold start | Precision@10 **0.6990** using genre overlap as a proxy |
+| User- and item-based CF | Offline memory-based baselines | RMSE **0.9653** and **0.9647** |
+| User-mean TruncatedSVD | Offline latent-factor baseline | RMSE **0.9582**; NDCG@10 **0.1123** |
+| FunkSVD | Rating predictor used for mapped MovieLens users | RMSE **0.7600** |
+| NeuMF | Optional neural score for mapped users and movies | Local serving artifact v2 RMSE **0.8543**; notebook v1 **1.0725** |
+| Hybrid ranking | Uses available signals for serving | Notebook weighted-blend RMSE **1.0064** on a separate validation sample |
 
-| Method | Primary Signal | Role |
-|--------|---------------|------|
-| TF-IDF content model | Overview, genres, director, cast, keywords | Similar-title retrieval and cold start |
-| User-based CF | Similar users | Memory-based baseline |
-| Item-based CF | Similar rating patterns between movies | Memory-based baseline |
-| TruncatedSVD | Low-rank user-item representation | Latent-factor baseline |
-| FunkSVD | Biased matrix factorization trained by SGD | Explicit-rating prediction |
-| NeuMF | Neural user and movie embeddings | Nonlinear interaction model |
-| Hybrid model | Collaborative, neural, content, and popularity signals | Coverage-aware ranking |
+These are **not one common benchmark**. Content precision uses genre overlap; rating experiments sample users with substantial histories, with later retraining scripts using their own sampled evaluation sets; the notebook hybrid uses a separate 5,000-pair validation sample. The Ridge meta-learner was evaluated on its training sample and is **not** served. See the [model guide](documents/models.md) for data splits, formulas, model versions, settings, evaluation protocols, and links to each experiment.
 
-## Evaluation Highlights
+## Application highlights
 
-| Model | RMSE | MAE |
-|-------|-----:|----:|
-| FunkSVD (30 epochs) | 0.7600 | 0.5627 |
-| User-mean TruncatedSVD | 0.9582 | 0.7109 |
-| Item-based CF | 0.9647 | 0.7175 |
-| NeuMF | 1.0725 | 0.8078 |
+- Onboarding records favorite genres and films to support new accounts.
+- The dashboard shows personalized picks, favorites-based discovery, trending titles, and a rotating featured film.
+- Profiles manage preferences and watched films; large lists display in pages.
+- Movie details and posters use cached TMDB enrichment with local metadata fallbacks.
+- An isolated `/admin` portal provides account controls, model inventory, configuration versions, TMDB checks, and audit records.
 
-The hybrid design provides coverage — it falls back to content and popularity signals when a user has insufficient rating history. Evaluated on 200 qualifying users with 50+ training ratings.
+## Technology
 
-## Deployment
+| Area | Tools |
+|---|---|
+| Research | Python, pandas, SciPy, scikit-learn, PyTorch, Jupyter |
+| API and persistence | Flask, SQLAlchemy, Flask-JWT-Extended, Flask-Bcrypt, SQLite; PostgreSQL in development Docker Compose |
+| Client | React 18, React Router 6, Axios |
+| Delivery | Docker, nginx, gunicorn, GitHub Actions, AWS EC2 |
+| External metadata | TMDB API; credentials stay on the backend |
 
-The application is deployed on **AWS EC2 t3.micro** (free tier) with automated CI/CD:
+## Repository map
 
-```text
-Push to main
-  -> GitHub Actions: pytest + jest + Docker build validation
-  -> All checks pass
-  -> Auto-deploy via SSH to EC2
-  -> Docker Compose rebuild + cleanup
-```
-
-**Infrastructure:**
-- EC2 t3.micro with 2GB swap, 30GB EBS
-- Elastic IP (52.20.228.248)
-- Let's Encrypt SSL (auto-renewing)
-- nginx reverse proxy (API + static files)
-- Branch protection: PR required, 3 CI checks must pass
-
-## Local Setup
-
-### Requirements
-
-- Python 3.11+
-- Node.js 18+
-
-### Backend
-
-```bash
-# Create environment
-python -m venv .venv
-source .venv/bin/activate  # or .\.venv\Scripts\Activate.ps1 on Windows
-pip install -r requirements.txt
-
-# Configure and run
-cp backend/.env.example backend/.env
-cd backend
-python run.py
-```
-
-API runs at `http://localhost:5000`. Health check: `GET /health`.
-
-To create six varied local demo accounts, run `python scripts/seed_demo_users.py` from the repository root. The command prints the account names and password. Demo profiles exercise cold-start recommendations; they do not change the trained MovieLens models.
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-npm start
-```
-
-Client runs at `http://localhost:3000`.
-
-### Tests
-
-```bash
-# Backend
-cd backend && python -m pytest tests/ -v
-
-# Frontend
-cd frontend && npm test -- --watchAll=false
-```
-
-### Docker (full stack)
-
-```bash
-docker compose up --build
-```
+| Path | Contents |
+|---|---|
+| `data_science/notebooks/` | Nine data analysis, preprocessing, modeling, and evaluation notebooks |
+| `data_science/processed/`, `models/` | Processed data and serialized model artifacts |
+| `backend/` | REST API, recommendation service, accounts, admin controls, and tests |
+| `frontend/` | React client and production nginx configuration |
+| `documents/` | Model methods, architecture, local setup, and engineering reports |
+| `.github/workflows/` | Test, build, and deployment workflows |
 
 ## Documentation
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — API surface, admin routes, configuration, TMDB integration
-- [documents/](documents/) — notebook-by-notebook methodology and results
+- [Documentation index](documents/README.md)
+- [Model guide and evaluation protocols](documents/models.md)
+- [Detailed system architecture](documents/system_architecture.md)
+- [Local development and verification](documents/local_setup.md)
+- [Security review](documents/security_review.md) and [refactoring report](documents/refactor_report.md)
+
+This is a research application for a small audience. The trained collaborative models only cover MovieLens users and movies represented in their artifacts. The catalog is based on a historical snapshot; live TMDB calls enrich existing results rather than continuously retraining the models.
 
 ## License
 
 This project is for educational and portfolio purposes.
-
----
-
-Built with Flask, React, scikit-learn, and PyTorch.

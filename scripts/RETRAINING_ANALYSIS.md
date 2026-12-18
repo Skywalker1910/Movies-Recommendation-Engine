@@ -1,6 +1,8 @@
-# Model Performance Analysis & Retraining Plan
+# Historical Retraining Analysis and Plan
 
-## Current State (after v2 NeuMF fix)
+This planning note predates the saved v3 experiments. Its expected improvements are hypotheses, not measured results. The root `models/` directory currently contains the 30-epoch FunkSVD and v2 NeuMF artifacts; `models/v3/` contains separate staged experiments. For verified settings and metrics, see [the model guide](../documents/models.md) and the saved evaluation files.
+
+## State at the time of the plan (after v2 NeuMF)
 
 | Model | RMSE | MAE | NDCG@10 | Hit@10 | Status |
 |-------|------|-----|---------|--------|--------|
