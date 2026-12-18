@@ -1,6 +1,6 @@
 # React Client
 
-This package contains the user interface for the movie recommendation application. It communicates with the Flask API through Axios and stores the current JWT in browser local storage.
+This package contains the React client. It calls the Flask API through Axios. Consumer JWTs are stored in browser `localStorage`; the isolated administrator portal stores its separate JWT in `sessionStorage`. See [system architecture](../documents/system_architecture.md) for the request and authentication flows.
 
 ## Main routes
 
@@ -9,18 +9,15 @@ This package contains the user interface for the movie recommendation applicatio
 | `/` | Public | Project landing page |
 | `/login` | Public | Account login |
 | `/register` | Public | Registration and preference collection |
+| `/preview` | Public | Recommendation preview from selected films and genres |
 | `/dashboard` | Authenticated | Recommendation sections and featured movie |
 | `/movie/:id` | Authenticated | Movie metadata and similar titles |
 | `/profile` | Authenticated | User settings and watch history |
+| `/admin` | Administrator | Isolated account, model, and integration controls |
 
-## Setup
+## Local setup
 
-```powershell
-npm install
-npm start
-```
-
-The development server runs at `http://localhost:3000`. The API base URL defaults to `http://localhost:5000` and can be overridden with `REACT_APP_API_URL`.
+Use the [repository setup guide](../documents/local_setup.md) for installation, development servers, and tests. In production the API is proxied on the same origin; `REACT_APP_API_URL` can override the Axios base URL for another deployment.
 
 ## Scripts
 
@@ -36,9 +33,4 @@ Poster URLs are remote and may be missing or stale. `PosterImage` centralizes im
 
 ## Current tests
 
-The component tests verify that the poster fallback is rendered when:
-
-- no poster URL is available;
-- the browser reports an image loading error.
-
-Broader route, authentication, accessibility, and interaction tests remain future work.
+The component suite covers poster fallback, the landing and dashboard pages, administrator interactions, and stale search-response handling. Broader accessibility and end-to-end browser coverage remain future work.

@@ -15,7 +15,7 @@ Combine rating prediction, content similarity, and popularity so the system can 
 | Content similarity | Notebook 05 | Seed-title relevance |
 | Bayesian popularity | Notebook 04 | Confidence-aware prior |
 
-Scores are normalized before ranking because the source models operate on different scales.
+The weighted ranking normalizes component scores because the source models operate on different scales. The separate Ridge experiment instead uses its three raw feature values.
 
 ## Strategies
 
@@ -36,7 +36,7 @@ The ranking profile changes with user history:
 
 ### Ridge meta-learner
 
-A Ridge regression model was fit to 5,000 validation pairs using FunkSVD prediction, NeuMF prediction, and Bayesian popularity as features.
+A Ridge regression model with `alpha=1.0` was fit to 5,000 validation pairs using FunkSVD prediction, NeuMF prediction, and Bayesian popularity as features. It was evaluated on the same pairs, so its error is in-sample and does not establish generalization.
 
 ## Validation
 
@@ -47,7 +47,7 @@ A Ridge regression model was fit to 5,000 validation pairs using FunkSVD predict
 
 The learned Ridge coefficients were 0.2803 for FunkSVD, 0.5524 for NeuMF, and 0.1494 for popularity, with an intercept of -0.4711.
 
-These values use a random 5,000-pair validation sample and should not be compared directly with the 200-user model table. Popularity and content are ranking signals, so the weighted RMSE calculation uses rating predictors only.
+These values use a random 5,000-pair validation sample and should not be compared directly with the 200-user model table. Popularity and content are ranking signals, so the weighted RMSE calculation uses only FunkSVD and NeuMF rating predictions with weights 0.60 and 0.40. The notebook experiment predates later NeuMF retraining; its metrics do not describe the current root-level v2 artifact.
 
 ## Candidate generation
 
@@ -63,7 +63,7 @@ The notebook builds a pool of up to 500 Bayesian-ranked movies, removes movies a
 
 ## Application relationship
 
-The Flask service implements a simplified hybrid path using favorite movies, favorite genres, FunkSVD, TF-IDF, and popularity. It does not currently reproduce every notebook strategy exactly, and NeuMF loading is disabled by the checkpoint mismatch described in Notebook 08.
+The Flask service implements a separate availability-based hybrid path using favorite movies, favorite genres, FunkSVD, optional NeuMF, TF-IDF, and popularity. It builds a diversified pool of 400 candidates by default rather than the notebook's popularity-only pool of up to 500. A local artifact-load check found NeuMF available. Collaborative scores are used only for accounts mapped to MovieLens users. The Ridge model is not served, and the live blend has no separately reported held-out score. See the [model guide](models.md#hybrid-models-and-live-ranking).
 
 ## Limitations
 

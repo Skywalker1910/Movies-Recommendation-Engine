@@ -24,7 +24,7 @@ User-based CF computes cosine similarity between a target user and all other use
 
 Item-based CF compares the movies already rated by a user with all candidate movies. The 30 nearest items per rated movie contribute rating-weighted predictions.
 
-The two approaches use MovieLens identifiers internally and `links.csv` to map results back to TMDB metadata.
+The two approaches use MovieLens identifiers internally and `links.csv` to map results back to TMDB metadata. The 50- and 30-neighbor settings are baseline choices; the notebook does not report a broad tuning grid. Neither predictor is called by the live recommendation endpoint. The admin page uses the user-item matrix for read-only nearest-user diagnostics.
 
 ## Evaluation
 

@@ -1,6 +1,19 @@
 # Research Documentation
 
-This directory contains concise records for the nine notebooks in `data_science/notebooks`. Each document states the question, method, evidence, outputs, and limitations of one stage of the project. The notebooks remain the executable source of truth.
+This directory contains the application architecture, local setup, a model guide, nine notebook records, and engineering reports. Notebook records state each stage's question, method, evidence, outputs, and limitations. The notebooks remain the executable research source of truth.
+
+## Start here
+
+- [Model guide](models.md): each method's mechanism, data, settings, evaluation, and serving status.
+- [System architecture](system_architecture.md): inference, authentication, catalog, admin, and deployment diagrams.
+- [Interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine): source-linked repository component view.
+- [Application reference](application_reference.md): configuration and API routes.
+- [Local development](local_setup.md): one Python environment, frontend setup, tests, and Docker.
+
+## Engineering reports
+
+- [Frontend refactoring](refactor_report.md): shared search behavior, dashboard request cleanup, and verification.
+- [Security review](security_review.md): local abuse tests, input validation, production configuration, and remaining risks.
 
 ## Study sequence
 
@@ -47,8 +60,8 @@ MovieLens ratings --> temporal split --> train, validation, and test Parquet fil
 
 | Model | Precision@10 | Protocol |
 |---|---:|---|
-| TF-IDF cosine | 0.699 | Genre overlap for 100 seed movies |
-| TF-IDF with quality reranking | 0.680 | Same proxy protocol |
+| TF-IDF cosine | 0.6990 | Genre overlap for 500 seed movies |
+| TF-IDF with quality reranking | 0.6796 | Same proxy protocol |
 
 ### Qualifying-user rating prediction
 
@@ -58,10 +71,12 @@ MovieLens ratings --> temporal split --> train, validation, and test Parquet fil
 | User-mean TruncatedSVD | 0.9582 | 0.7109 |
 | Item-based CF | 0.9647 | 0.7175 |
 | User-based CF | 0.9653 | 0.7230 |
-| NeuMF | 1.0725 | 0.8078 |
+| NeuMF notebook v1 | 1.0725 | 0.8078 |
+| NeuMF local root v2 | 0.8543 | 0.6452 |
+| NeuMF staged v3 | 0.7992 | 0.6021 |
 | Calibrated NMF | 1.0937 | 0.8958 |
 
-These values use 200 users with substantial training and validation histories. They are optimistic for cold-start and light users.
+These values use qualifying users with substantial training and validation histories. Later NeuMF scripts construct independent 200-user samples, so the rows are not a controlled paired comparison and are optimistic for cold-start and light users.
 
 ### Ranking evaluation
 
@@ -77,7 +92,7 @@ These values use 200 users with substantial training and validation histories. T
 | Ridge meta-learner | 0.9833 | 0.7533 | 5,000 validation pairs |
 | Weighted blend | 1.0064 | 0.7870 | 5,000 validation pairs |
 
-The hybrid values are not directly comparable with the qualifying-user values because the samples differ.
+The hybrid values are not directly comparable with the qualifying-user values because the samples differ. The Ridge result is in-sample on the same 5,000 pairs used to fit it.
 
 ## Methodological constraints
 
@@ -85,6 +100,6 @@ The hybrid values are not directly comparable with the qualifying-user values be
 - Most model comparisons use validation data rather than the final test partition.
 - The qualifying-user filter excludes sparse and new users.
 - Rating error does not measure diversity, novelty, calibration, or fairness.
-- The serving layer currently falls back when the NeuMF checkpoint cannot be loaded.
+- The serving layer uses other signals when an artifact is unavailable or an account has no MovieLens mapping.
 
 These constraints are part of the findings and should be retained in any project report or presentation.
