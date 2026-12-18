@@ -15,5 +15,5 @@ test('prioritizes onboarding and expands linked research details', () => {
   fireEvent.click(within(datasetCard).getByText('Ratings and movie metadata'));
   expect(datasetCard).toHaveAttribute('open');
   expect(within(datasetCard).getByRole('link', { name: /Explore the dataset/ }))
-    .toHaveAttribute('href', 'https://github.com/Skywalker1910/Movies-Recommendation-Engine/blob/main/documents/01_eda_movielens.md');
+    .toHaveAttribute('href', 'https://github.com/Skywalker1910/Movies-Recommendation-Engine/blob/main/documents/data_science/01_eda_movielens.md');
 });

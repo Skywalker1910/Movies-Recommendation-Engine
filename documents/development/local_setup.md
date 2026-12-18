@@ -60,10 +60,10 @@ The backend tests include account separation, administrator controls, malformed 
 
 ## Data and demo profiles
 
-The research notebooks expect the source snapshots and processed Parquet files described in [data preparation](04_preprocessing.md). Model artifacts are read from `models/` by default; `MODELS_DIR` and `PROCESSED_DIR` can override these locations. The backend can download missing required artifacts from the configured Hugging Face model repository when available. Treat downloaded pickle and PyTorch artifacts as trusted deployment inputs.
+The research notebooks expect the source snapshots and processed Parquet files described in [data preparation](../data_science/04_preprocessing.md). Model artifacts are read from `models/` by default; `MODELS_DIR` and `PROCESSED_DIR` can override these locations. The backend can download missing required artifacts from the configured Hugging Face model repository when available. Treat downloaded pickle and PyTorch artifacts as trusted deployment inputs.
 
 From the repository root, `python scripts/seed_demo_users.py` creates six varied local demonstration accounts. Those accounts exercise onboarding and cold-start behavior. They do not add MovieLens ratings or retrain collaborative models.
 
 ## Docker
 
-`docker compose up --build` starts the development stack with PostgreSQL, Flask, and the React development server. `docker-compose.prod.yml` describes the EC2 stack with gunicorn, nginx, persistent SQLite, and mounted model/data directories. See [deployment architecture](system_architecture.md#deployment-and-operations) before changing production configuration.
+`docker compose up --build` starts the development stack with PostgreSQL, Flask, and the React development server. `docker-compose.prod.yml` describes the EC2 stack with gunicorn, nginx, persistent SQLite, and mounted model/data directories. See [deployment architecture](../architecture/system_architecture.md#deployment-and-operations) before changing production configuration.

@@ -72,4 +72,4 @@ The Flask service implements a separate availability-based hybrid path using fav
 - Candidate generation begins with popularity and can reinforce popularity bias.
 - The meta-learner uses a small validation sample and has not been evaluated on the final test partition.
 
-Return to the [documentation index](README.md).
+Return to the [documentation index](../README.md).
