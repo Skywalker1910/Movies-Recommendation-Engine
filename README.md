@@ -4,7 +4,7 @@
 
 A graduate-level study of movie recommendation methods with a Flask API, React application, and small AWS EC2 deployment. The project began in **CPSC 8740: AI Receptive Software Engineering** in Fall 2024 and extends the [original course repository](https://github.com/Skywalker1910/Movies-Recommendation-Engine) with reproducible notebooks and a usable web application.
 
-**[Live application](https://movies.adityamore.dev)** · **[Documentation](documents/README.md)** · **[Local setup](documents/local_setup.md)**
+**[Live application](https://movies.adityamore.dev)** · **[Documentation](documents/README.md)** · **[Local setup](documents/development/local_setup.md)**
 
 ## Purpose
 
@@ -33,7 +33,7 @@ flowchart LR
     Catalog --> TMDB[TMDB API]
 ```
 
-The notebooks produce offline model artifacts. The API loads them when recommendations are first requested, combines available signals, and enriches returned movies through TMDB. [System architecture](documents/system_architecture.md) explains the inference, authentication, catalog, and deployment subsystems. The [interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) provides a source-linked view of the repository modules.
+The notebooks produce offline model artifacts. The API loads them when recommendations are first requested, combines available signals, and enriches returned movies through TMDB. [System architecture](documents/architecture/system_architecture.md) explains the inference, authentication, catalog, and deployment subsystems. The [interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) provides a source-linked view of the repository modules.
 
 ## Models and evidence
 
@@ -46,7 +46,7 @@ The notebooks produce offline model artifacts. The API loads them when recommend
 | NeuMF | Optional neural score for mapped users and movies | Local serving artifact v2 RMSE **0.8543**; notebook v1 **1.0725** |
 | Hybrid ranking | Uses available signals for serving | Notebook weighted-blend RMSE **1.0064** on a separate validation sample |
 
-These are **not one common benchmark**. Content precision uses genre overlap; rating experiments sample users with substantial histories, with later retraining scripts using their own sampled evaluation sets; the notebook hybrid uses a separate 5,000-pair validation sample. The Ridge meta-learner was evaluated on its training sample and is **not** served. See the [model guide](documents/models.md) for data splits, formulas, model versions, settings, evaluation protocols, and links to each experiment.
+These are **not one common benchmark**. Content precision uses genre overlap; rating experiments sample users with substantial histories, with later retraining scripts using their own sampled evaluation sets; the notebook hybrid uses a separate 5,000-pair validation sample. The Ridge meta-learner was evaluated on its training sample and is **not** served. See the [model guide](documents/data_science/models.md) for data splits, formulas, model versions, settings, evaluation protocols, and links to each experiment.
 
 ## Application highlights
 
@@ -80,10 +80,10 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 ## Documentation
 
 - [Documentation index](documents/README.md)
-- [Model guide and evaluation protocols](documents/models.md)
-- [Detailed system architecture](documents/system_architecture.md)
-- [Local development and verification](documents/local_setup.md)
-- [Security review](documents/security_review.md) and [refactoring report](documents/refactor_report.md)
+- [Model guide and evaluation protocols](documents/data_science/models.md)
+- [Detailed system architecture](documents/architecture/system_architecture.md)
+- [Local development and verification](documents/development/local_setup.md)
+- [Security review](documents/security/security_review.md) and [refactoring report](documents/development/refactor_report.md)
 
 This is a research application for a small audience. The trained collaborative models only cover MovieLens users and movies represented in their artifacts. The catalog is based on a historical snapshot; live TMDB calls enrich existing results rather than continuously retraining the models.
 

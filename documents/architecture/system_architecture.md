@@ -1,6 +1,6 @@
 # System Architecture
 
-This document describes the implemented application, separate from the experimental notebook pipelines. The [model guide](models.md) covers training and evaluation; [local setup](local_setup.md) covers installation and commands.
+This document describes the implemented application, separate from the experimental notebook pipelines. The [model guide](../data_science/models.md) covers training and evaluation; [local setup](../development/local_setup.md) covers installation and commands.
 
 The [GitDiagram repository map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) informed the code component grouping below. Its [Markdown export](https://gitdiagram.com/skywalker1910/movies-recommendation-engine.md) was generated from the remote repository on 2026-12-18. Connections in this document were checked against local source; the runtime and offline data diagrams also cover deployment and training boundaries.
 
@@ -62,13 +62,13 @@ flowchart TD
 
 | Component | Source | Responsibility |
 |---|---|---|
-| Client routes and sessions | [App](../frontend/src/App.js), [user context](../frontend/src/context/AuthContext.js), [admin context](../frontend/src/context/AdminAuthContext.js) | Route selection and separate browser session state |
-| API clients | [api.js](../frontend/src/api/api.js) | Axios request methods and bearer-token attachment |
-| API composition | [application factory](../backend/app/__init__.py) | Extension initialization, blueprint registration, health route |
-| Consumer account paths | [auth.py](../backend/app/auth.py), [user_routes.py](../backend/app/user_routes.py) | Registration, login, profile, and watch history |
-| Movie and recommendation paths | [movie_routes.py](../backend/app/movie_routes.py), [recommendation_routes.py](../backend/app/recommendation_routes.py) | Catalog HTTP endpoints and recommendation requests |
-| Serving and metadata | [ml_service.py](../backend/app/ml_service.py), [movie_service.py](../backend/app/movie_service.py), [tmdb_client.py](../backend/app/tmdb_client.py) | Candidate ranking, local catalog, and remote enrichment |
-| Administration and persistence | [admin_routes.py](../backend/app/admin_routes.py), [admin_service.py](../backend/app/admin_service.py), [models.py](../backend/app/models.py) | Isolated admin authorization, configuration, users, and audit data |
+| Client routes and sessions | [App](../../frontend/src/App.js), [user context](../../frontend/src/context/AuthContext.js), [admin context](../../frontend/src/context/AdminAuthContext.js) | Route selection and separate browser session state |
+| API clients | [api.js](../../frontend/src/api/api.js) | Axios request methods and bearer-token attachment |
+| API composition | [application factory](../../backend/app/__init__.py) | Extension initialization, blueprint registration, health route |
+| Consumer account paths | [auth.py](../../backend/app/auth.py), [user_routes.py](../../backend/app/user_routes.py) | Registration, login, profile, and watch history |
+| Movie and recommendation paths | [movie_routes.py](../../backend/app/movie_routes.py), [recommendation_routes.py](../../backend/app/recommendation_routes.py) | Catalog HTTP endpoints and recommendation requests |
+| Serving and metadata | [ml_service.py](../../backend/app/ml_service.py), [movie_service.py](../../backend/app/movie_service.py), [tmdb_client.py](../../backend/app/tmdb_client.py) | Candidate ranking, local catalog, and remote enrichment |
+| Administration and persistence | [admin_routes.py](../../backend/app/admin_routes.py), [admin_service.py](../../backend/app/admin_service.py), [models.py](../../backend/app/models.py) | Isolated admin authorization, configuration, users, and audit data |
 
 The [interactive map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) links its components to the remote repository. The table above links to files in this working tree.
 
@@ -93,7 +93,7 @@ flowchart LR
     Saved --> Inference[Flask inference service]
 ```
 
-Notebooks 01–04 prepare the catalog and temporal split. Notebooks 05–09 fit and compare methods. The Ridge hybrid experiment fits and evaluates on the same validation sample, so that result is in-sample. Later retraining scripts produced the local v2 NeuMF and staged v3 artifacts. The [model guide](models.md) records their different configurations and evaluation limits.
+Notebooks 01–04 prepare the catalog and temporal split. Notebooks 05–09 fit and compare methods. The Ridge hybrid experiment fits and evaluates on the same validation sample, so that result is in-sample. Later retraining scripts produced the local v2 NeuMF and staged v3 artifacts. The [model guide](../data_science/models.md) records their different configurations and evaluation limits.
 
 ## Recommendation inference
 
@@ -127,7 +127,7 @@ The default candidate pool size is 400. The pool aims for 35% Bayesian-ranked ti
 
 The dashboard requests `recommended`, `favorites`, and `trending` once each. Its rotating hero selects up to seven recommended titles with artwork, then uses a trending title as a fallback. The hero is a presentation choice over the recommendation response, not a separate trained model.
 
-**Research versus serving:** user-based CF, item-based CF, TruncatedSVD, NMF, and the Ridge meta-learner are notebook comparisons, not live scorers. The notebook's switching hybrid and weighted blend are also not reproduced exactly in the Flask service. See [hybrid model](09_hybrid_model.md).
+**Research versus serving:** user-based CF, item-based CF, TruncatedSVD, NMF, and the Ridge meta-learner are notebook comparisons, not live scorers. The notebook's switching hybrid and weighted blend are also not reproduced exactly in the Flask service. See [hybrid model](../data_science/09_hybrid_model.md).
 
 ## Consumer authentication and profile
 
@@ -201,6 +201,6 @@ flowchart LR
     Gunicorn --> Mounts[Read-only model and data mounts]
 ```
 
-Production uses `FLASK_ENV=production` and requires three distinct signing keys, each at least 32 characters and different from the development placeholders. Set `SECRET_KEY`, `JWT_SECRET_KEY`, and `ADMIN_JWT_SECRET_KEY` before deploying a revision with that validation. Flask limits request bodies to 64 KiB; profile and public preview inputs have additional bounds. Keep `.env` files outside version control. For variable names and API routes, see the [application configuration reference](../ARCHITECTURE.md).
+Production uses `FLASK_ENV=production` and requires three distinct signing keys, each at least 32 characters and different from the development placeholders. Set `SECRET_KEY`, `JWT_SECRET_KEY`, and `ADMIN_JWT_SECRET_KEY` before deploying a revision with that validation. Flask limits request bodies to 64 KiB; profile and public preview inputs have additional bounds. Keep `.env` files outside version control. For variable names and API routes, see the [application configuration reference](../../ARCHITECTURE.md).
 
-The system is sized for a small audience. Model artifacts are cached per gunicorn process, and TMDB cache entries are also process-local. SQLite and a single EC2 instance are reasonable for the present scope but do not provide distributed inference or cache coordination. The [security review](security_review.md) records tested controls and remaining risks.
+The system is sized for a small audience. Model artifacts are cached per gunicorn process, and TMDB cache entries are also process-local. SQLite and a single EC2 instance are reasonable for the present scope but do not provide distributed inference or cache coordination. The [security review](../security/security_review.md) records tested controls and remaining risks.
