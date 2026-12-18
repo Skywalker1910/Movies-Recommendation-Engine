@@ -50,7 +50,7 @@ The enrichment table contains 39,176 rows.
 `content_soup` is the combined text used by the content model:
 
 ```text
-overview + genres + genres + director + director + cast + keywords
+genres + director + top-three cast + keywords + overview
 ```
 
 `bayesian_score` combines rating and vote confidence so that movies with few votes are pulled toward the catalog mean.

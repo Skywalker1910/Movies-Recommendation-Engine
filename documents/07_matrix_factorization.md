@@ -15,7 +15,7 @@ Compare latent-factor approaches for explicit rating prediction and top-10 recom
 | FunkSVD | Biased matrix factorization optimized on observed ratings with SGD |
 | NMF | Nonnegative factorization with a post-fit rating offset |
 
-FunkSVD models a rating as the global mean, user bias, movie bias, and the dot product of user and movie factors. The final run uses 50 latent factors and 30 epochs, with a lower learning rate for epochs 21 through 30.
+FunkSVD models a rating as the global mean, user bias, movie bias, and the dot product of user and movie factors. The run uses 50 latent factors, regularization 0.02, seed 42, 20 epochs at learning rate 0.005, then 10 more at 0.0025. TruncatedSVD uses 100 components and seed 42. NMF uses 100 components, random initialization, seed 42, at most 200 iterations, and `alpha_W=alpha_H=0.01`. These settings are a limited comparison, not a systematic grid search.
 
 ## Rating-prediction results
 
@@ -38,7 +38,7 @@ Extending FunkSVD reduced training RMSE from 0.7225 to 0.6919 but improved valid
 | User-mean TruncatedSVD | 0.0945 | 0.0499 | 0.1123 | 0.4975 |
 | FunkSVD | 0.0709 | 0.0448 | 0.0851 | 0.3970 |
 
-The central finding is that the model with the lowest rating error does not produce the strongest ranked lists. FunkSVD directly minimizes squared rating error, while the SVD representation produces better top-10 ordering under the selected ranking protocol.
+The central finding is that the model with the lowest rating error does not produce the strongest ranked lists. FunkSVD directly minimizes squared rating error, while the SVD representation produces better top-10 ordering under the selected ranking protocol. Ranking uses 199 qualifying users, excludes training-seen movies, and treats a held-out rating of at least 4.0 as relevant.
 
 ## Implementation findings
 
@@ -56,7 +56,7 @@ User-mean TruncatedSVD fit in seconds. The pure-Python FunkSVD loop required app
 
 ## Artifacts
 
-The notebook stores SVD and FunkSVD user and movie factors, the serialized FunkSVD model, mapping tables, evaluation metrics, and comparison figures in `models/`.
+The notebook stores SVD and FunkSVD user and movie factors, the serialized FunkSVD model, mapping tables, evaluation metrics, and comparison figures in `models/`. Only FunkSVD is a live rating scorer; it requires a mapped MovieLens user. [Model guide](models.md#latent-factor-models) describes each method and its serving status.
 
 ## Limitations
 

@@ -8,7 +8,7 @@ Retrieve movies similar to a seed title without requiring user history. This mod
 
 ## Representation
 
-The model fits TF-IDF to the `content_soup` field from the master catalog.
+The model fits TF-IDF to the `content_soup` field from the master catalog. The soup contains overview, normalized genres, director, top-three cast names, and keywords. It does not learn from user ratings.
 
 | Parameter | Value |
 |---|---|
@@ -17,6 +17,8 @@ The model fits TF-IDF to the `content_soup` field from the master catalog.
 | Minimum document frequency | 2 |
 | Term frequency | Sublinear |
 | Stop words | English |
+| Accent handling | Unicode stripping |
+| Analyzer | Word tokens |
 
 The resulting sparse matrix has shape 45,433 by 30,000. Similarity is computed on demand with cosine similarity instead of materializing a full pairwise matrix.
 
@@ -32,24 +34,23 @@ This tradeoff favors recognizable, well-supported movies but slightly reduces th
 
 ## Evaluation
 
-One hundred seed movies were evaluated. A recommendation counts as relevant when it shares a genre with its seed.
+Five hundred eligible seed movies were sampled with seed 42. A recommendation counts as relevant when it shares at least one genre with its seed; this is a proxy rather than a user judgment. The notebook uses a minimum of 50 votes for retrieval.
 
 | Configuration | Precision@5 | Precision@10 | Precision@20 |
 |---|---:|---:|---:|
-| Cosine similarity | 0.717 | 0.699 | Not recorded |
-| Quality reranking | 0.702 | 0.680 | 0.660 |
+| Cosine similarity | 0.7172 | 0.6990 | 0.6885 |
+| Quality reranking | 0.7020 | 0.6796 | 0.6598 |
 
-The selected hyperparameter sweep produced:
+The separate sensitivity sweep used the first 200 sampled titles. Its code omits the fitted model's English stop-word setting and uses a different retrieval procedure, so its values should not be compared directly with the 500-seed table.
 
 | Configuration | Precision@10 |
 |---|---:|
-| Unigrams | 0.676 |
-| Unigrams and bigrams | 0.699 |
-| Bigrams without sublinear TF | 0.681 |
-| 50,000-feature vocabulary | 0.697 |
-| Up to trigrams | 0.691 |
+| Unigrams, 30,000 features, sublinear TF | 0.6760 |
+| Unigrams and bigrams, 10,000 features, sublinear TF | 0.6630 |
+| Unigrams and bigrams, 30,000 features, sublinear TF | 0.6535 |
+| Unigrams and bigrams, 30,000 features, raw TF | 0.6255 |
 
-Typical query latency was 31 to 46 milliseconds in the notebook environment.
+The Flask favorites path averages similarity from up to five usable favorite films. Its general recommendation path uses content as one normalized component. Neither path uses the notebook's 70/30 quality reranker. [Model guide](models.md#content-based-retrieval-tf-idf) explains the distinction.
 
 ## Artifacts
 
