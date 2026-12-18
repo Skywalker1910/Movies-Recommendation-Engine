@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import Brand from '../components/Brand';
 
-const DOCS = 'https://github.com/Skywalker1910/Movies-Recommendation-Engine/blob/main/documents';
+const DOCS = 'https://github.com/Skywalker1910/Movies-Recommendation-Engine/blob/main/documents/data_science';
 
 const RESEARCH = [
   {
