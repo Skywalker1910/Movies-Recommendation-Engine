@@ -1,6 +1,6 @@
 # Application Configuration and API Reference
 
-This document lists application configuration and routes. See [system architecture](system_architecture.md) for subsystem diagrams, [model guide](models.md) for inference methods, and [local setup](local_setup.md) for commands.
+This document lists application configuration and routes. See [system architecture](system_architecture.md) for subsystem diagrams, [model guide](../data_science/models.md) for inference methods, and [local setup](../development/local_setup.md) for commands.
 
 The application is a research prototype deployed on EC2. It demonstrates how notebook artifacts can be integrated into a usable system; the deployment is sized for a small audience.
 
@@ -74,7 +74,7 @@ Requests are cached in memory for 24 hours by default. Failed requests are cache
 
 The health response reports `integrations.tmdb` as `configured` or `disabled` without exposing the credential. The React client contains no TMDB secret.
 
-The credential check command is in [local setup](local_setup.md#run-the-application).
+The credential check command is in [local setup](../development/local_setup.md#run-the-application).
 
 TMDB requires attribution. The client includes an approved TMDB logo and the required notice. Review the [TMDB API terms](https://www.themoviedb.org/api-terms-of-use) before public deployment; the current terms contain separate restrictions for applications associated with machine learning or artificial intelligence.
 
@@ -159,7 +159,7 @@ NeuMF is optional at runtime. The serving class matches the current checkpoint l
 
 Local development and the EC2 deployment use SQLite. The database stores consumer users and isolated administrator accounts separately, along with account-security state, hashed reset tokens, versioned model configuration, and administrator-owned audit events. List and dictionary fields are serialized as JSON text for SQLite and PostgreSQL portability.
 
-Docker Compose starts PostgreSQL 15, the Flask API, and the React development server. See [local setup](local_setup.md#docker) for the command.
+Docker Compose starts PostgreSQL 15, the Flask API, and the React development server. See [local setup](../development/local_setup.md#docker) for the command.
 
 ## Verification
 
@@ -174,7 +174,7 @@ The current development baseline has been checked for:
 - optimized React build
 - malformed-input, request-size, and authentication-boundary regression tests
 
-See [local setup](local_setup.md#test-and-build) for the test and build commands.
+See [local setup](../development/local_setup.md#test-and-build) for the test and build commands.
 
 ## Known limitations
 
@@ -187,5 +187,5 @@ See [local setup](local_setup.md#test-and-build) for the test and build commands
 
 ## Engineering reports
 
-- [Frontend refactoring](refactor_report.md) records removed duplicate search effects, dashboard request changes, and tests.
-- [Security review](security_review.md) records local abuse tests, fixes, and remaining risks.
+- [Frontend refactoring](../development/refactor_report.md) records removed duplicate search effects, dashboard request changes, and tests.
+- [Security review](../security/security_review.md) records local abuse tests, fixes, and remaining risks.
