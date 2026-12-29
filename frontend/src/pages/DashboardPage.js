@@ -19,18 +19,17 @@ function useRecs(section) {
   const [data, setData]   = useState([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    if (!section) return;
+    let active = true;
     moviesAPI.recommendations(section, 20)
-      .then(r => setData(r.data))
-      .catch(() => setData([]))
-      .finally(() => setLoading(false));
+      .then(r => { if (active) setData(r.data); })
+      .catch(() => { if (active) setData([]); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [section]);
   return { data, loading };
 }
 
-function RecSection({ section, title, accent, results }) {
-  const ownResults = useRecs(section === 'recommended' ? null : section);
-  const { data, loading } = results || ownResults;
+function RecSection({ section, title, accent, results: { data, loading } }) {
   return (
     <div className="section">
       <div className="section-hdr">
@@ -54,7 +53,8 @@ export default function DashboardPage() {
   const navigate    = useNavigate();
   const { user }    = useAuth();
   const recommended = useRecs('recommended');
-  const [fallbackHero, setFallbackHero] = useState(null);
+  const favorites = useRecs('favorites');
+  const trending = useRecs('trending');
   const [failedArtwork, setFailedArtwork] = useState([]);
   const [heroIndex, setHeroIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -64,6 +64,7 @@ export default function DashboardPage() {
   const heroMovies = recommended.data
     .filter(movie => movie.backdrop_url || movie.poster_url)
     .slice(0, HERO_LIMIT);
+  const fallbackHero = trending.data.find(movie => movie.backdrop_url || movie.poster_url) || trending.data[0];
   const slides = heroMovies.length ? heroMovies : [recommended.data[0] || fallbackHero].filter(Boolean);
   const featured = slides[heroIndex % slides.length] || null;
   const artwork = [featured?.backdrop_url, featured?.poster_url]
@@ -83,13 +84,6 @@ export default function DashboardPage() {
     const timer = window.setInterval(() => setHeroIndex(index => (index + 1) % slides.length), HERO_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [slides.length, heroIndex, paused, hovered, focusWithin, reducedMotion]);
-
-  useEffect(() => {
-    if (recommended.loading || recommended.data.length) return;
-    moviesAPI.trending(10)
-      .then(r => setFallbackHero(r.data.find(movie => movie.backdrop_url || movie.poster_url) || r.data[0] || null))
-      .catch(() => {});
-  }, [recommended.loading, recommended.data.length]);
 
   useEffect(() => { setFailedArtwork([]); }, [featured?.id]);
 
@@ -148,9 +142,8 @@ export default function DashboardPage() {
             Welcome back, <strong style={{ color: 'var(--text)' }}>{user.firstName}</strong>
           </h2>
         )}
-        {SECTIONS.map(s => (
-          <RecSection key={s.section} {...s} results={s.section === 'recommended' ? recommended : undefined} />
-        ))}
+        {SECTIONS.map(s => <RecSection key={s.section} {...s}
+          results={{ recommended, favorites, trending }[s.section]} />)}
       </div>
     </div>
   );

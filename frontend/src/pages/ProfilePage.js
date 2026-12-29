@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, X, Search } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { userAPI, moviesAPI } from '../api/api';
+import useMovieSearch from '../hooks/useMovieSearch';
 
 const GENRES = [
   'Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary',
@@ -104,21 +105,9 @@ function MovieListEditor({ movieIds, onRemove, emptyText }) {
 
 function MovieSearch({ onAdd, excludeIds }) {
   const [query, setQuery]     = useState('');
-  const [results, setResults] = useState([]);
   const [open, setOpen]       = useState(false);
-
-  const search = useCallback(async (q) => {
-    if (q.length < 2) { setResults([]); return; }
-    try {
-      const r = await moviesAPI.search(q, 8);
-      setResults(r.data.filter(m => !excludeIds.includes(m.id)));
-    } catch { setResults([]); }
-  }, [excludeIds]);
-
-  useEffect(() => {
-    const t = setTimeout(() => search(query), 300);
-    return () => clearTimeout(t);
-  }, [query, search]);
+  const { results } = useMovieSearch(query);
+  const visibleResults = results.filter(movie => !excludeIds.includes(movie.id));
 
   return (
     <div className="movie-search-wrap">
@@ -130,11 +119,11 @@ function MovieSearch({ onAdd, excludeIds }) {
           onFocus={() => setOpen(true)}
         />
       </div>
-      {open && results.length > 0 && (
+      {open && visibleResults.length > 0 && (
         <div className="movie-search-dropdown">
-          {results.map(m => (
+          {visibleResults.map(m => (
             <button key={m.id} className="movie-search-result"
-              onClick={() => { onAdd(m.id); setQuery(''); setResults([]); setOpen(false); }}>
+              onClick={() => { onAdd(m.id); setQuery(''); setOpen(false); }}>
               <span className="movie-search-result-title">{m.title}</span>
               <span className="movie-search-result-year">{m.year}</span>
             </button>
