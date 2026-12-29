@@ -12,7 +12,8 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from .models import User
 from .ml_service import get_recommendations
-from .input_validation import object_body, string_list, movie_ids
+from .extensions import limiter
+from .input_validation import object_body, string_list, movie_ids, bounded_int
 
 rec_bp = Blueprint("recommendations", __name__)
 
@@ -23,10 +24,7 @@ def recommendations():
     user = User.query.get_or_404(int(get_jwt_identity()))
 
     section = request.args.get("section", "recommended")   # recommended | favorites | trending
-    try:
-        n   = min(max(int(request.args.get("n", 20)), 1), 50)
-    except (TypeError, ValueError):
-        n   = 20
+    n = bounded_int(request.args.get("n"), 20, 1, 50)
 
     # Exclude watched movies unless the user has opted in
     exclude = [] if user.include_watched else user.watched_movies
@@ -46,10 +44,7 @@ def recommendations():
 @rec_bp.route("/similar/<int:tmdb_id>", methods=["GET"])
 def similar_movies(tmdb_id):
     """Content-based similar movies — no auth required."""
-    try:
-        n = min(max(int(request.args.get("n", 10)), 1), 30)
-    except (TypeError, ValueError):
-        n = 10
+    n = bounded_int(request.args.get("n"), 10, 1, 30)
     recs = get_recommendations(
         favorite_movie_tmdb_ids=[tmdb_id],
         n=n,
@@ -59,6 +54,7 @@ def similar_movies(tmdb_id):
 
 
 @rec_bp.route("/preview", methods=["POST"])
+@limiter.limit("20 per minute")
 def preview_recommendations():
     """Public preview — returns recommendations for given genres + movies without auth."""
     try:
@@ -71,10 +67,7 @@ def preview_recommendations():
     if not genres and not ids:
         return jsonify({"error": "Provide genres or movieIds"}), 400
 
-    try:
-        n = min(max(int(body.get("n", 12)), 1), 30)
-    except (TypeError, ValueError):
-        n = 12
+    n = bounded_int(body.get("n"), 12, 1, 30)
 
     recs = get_recommendations(
         favorite_movie_tmdb_ids=ids,

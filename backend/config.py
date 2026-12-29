@@ -22,6 +22,10 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-CHANGE-IN-PROD")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     MAX_CONTENT_LENGTH = 64 * 1024
+    RATELIMIT_ENABLED = True
+    RATELIMIT_STORAGE_URI = "memory://"
+    RATELIMIT_HEADERS_ENABLED = True
+    TRUSTED_PROXY_COUNT = 0
 
     # JWT access tokens are checked against account and revocation state.
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "jwt-dev-secret-CHANGE-IN-PROD")
@@ -56,10 +60,12 @@ class ProductionConfig(Config):
     # The current EC2 deployment uses SQLite; DATABASE_URL can override it.
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///movie_db.sqlite")
     JWT_COOKIE_SECURE = True
+    TRUSTED_PROXY_COUNT = 1  # the nginx container
 
 
 class TestingConfig(Config):
     TESTING = True
+    RATELIMIT_ENABLED = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
 
