@@ -45,6 +45,9 @@ function StepIndicator({ step }) {
   );
 }
 
+// The preview endpoint accepts at most this many genres.
+const MAX_GENRES = 6;
+
 export default function PreviewPage() {
   const isEmbed = new URLSearchParams(window.location.search).get('embed') === 'true';
   const [step, setStep] = useState(0);
@@ -58,7 +61,9 @@ export default function PreviewPage() {
   const [recsLoading, setRecsLoading] = useState(false);
 
   const toggleGenre = g =>
-    setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
+    setGenres(prev => prev.includes(g)
+      ? prev.filter(x => x !== g)
+      : [...prev, g].slice(0, MAX_GENRES));
 
   const toggleMovie = movie => {
     setFavMovies(prev => {
@@ -111,12 +116,16 @@ export default function PreviewPage() {
         {step === 0 && (
           <div className="preview-step">
             <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>What genres do you enjoy?</h2>
+            <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 12 }}>
+              Select up to {MAX_GENRES}. <span style={{ color: 'var(--red)' }}>{genres.length}/{MAX_GENRES}</span>
+            </p>
             <div className="genre-grid">
               {GENRES.map(g => (
                 <button
                   key={g} type="button"
                   className={`genre-chip ${genres.includes(g) ? 'selected' : ''}`}
                   onClick={() => toggleGenre(g)}
+                  disabled={genres.length >= MAX_GENRES && !genres.includes(g)}
                 >{g}</button>
               ))}
             </div>
