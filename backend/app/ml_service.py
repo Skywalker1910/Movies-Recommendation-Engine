@@ -25,11 +25,13 @@ import os as _os
 import pathlib
 import pickle
 import random
+import threading
 from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
+from sklearn.preprocessing import normalize
 
 from .movie_service import movie_service
 
@@ -155,11 +157,20 @@ def _rebuild_title_to_idx(expected_rows: int) -> dict:
 # ── Lazy state ────────────────────────────────────────────────────────────────
 
 _cache = {"loaded": False, "art": None}
+_load_lock = threading.Lock()
 
 
 def _load():
+    """Return the model artefacts, loading them once even with several threads."""
     if _cache["loaded"]:
         return _cache["art"]
+    with _load_lock:
+        if _cache["loaded"]:
+            return _cache["art"]
+        return _load_artifacts()
+
+
+def _load_artifacts():
 
     _ensure_models()
 
@@ -185,7 +196,8 @@ def _load():
             art["funk"] = pickle.load(f)
 
         # ── TF-IDF (NB05) ────────────────────────────────────────────────────
-        art["tfidf"] = sp.load_npz(MODELS_DIR / "tfidf_matrix.npz")
+        # Unit-length rows, so a dot product is the cosine similarity.
+        art["tfidf"] = normalize(sp.load_npz(MODELS_DIR / "tfidf_matrix.npz"))
         try:
             with open(MODELS_DIR / "title_to_idx.pkl", "rb") as f:
                 art["title_to_idx"] = pickle.load(f)
@@ -362,21 +374,13 @@ def _filter_by_language(mids, preferred_languages, art) -> list:
     filtered = []
     for mid in mids:
         tmdb = art["movie2tmdb"].get(mid)
-        if not tmdb:
-            continue
-        movie = movie_service.get_by_id(int(tmdb), enrich=False)
-        if not movie:
-            continue
-        lang = movie.get("original_language", "en")
-        if lang in lang_set:
+        if tmdb and movie_service.language_of(int(tmdb)) in lang_set:
             filtered.append(mid)
     return filtered if filtered else mids
 
 
 def _score_content(fav_tmdb_ids, mids, art) -> dict:
     """Score candidates by TF-IDF similarity to the user's favorite movies."""
-    from sklearn.metrics.pairwise import cosine_similarity as cos_sim
-
     if not fav_tmdb_ids:
         return {}
 
@@ -397,12 +401,10 @@ def _score_content(fav_tmdb_ids, mids, art) -> dict:
     if not seed_indices:
         return {}
 
-    # Average similarity across all seeds
-    agg_sim = None
-    for idx in seed_indices:
-        sim = cos_sim(tfidf[idx], tfidf).flatten()
-        agg_sim = sim if agg_sim is None else agg_sim + sim
-    agg_sim /= len(seed_indices)
+    # Mean cosine similarity to all seeds. The dot product is linear, so average
+    # the seed vectors first: one matrix product, however many favourites.
+    profile = sp.csr_matrix(tfidf[seed_indices].mean(axis=0))
+    agg_sim = (tfidf @ profile.T).toarray().ravel()
 
     # Map candidate movieIds to TF-IDF row indices via title lookup
     idx_to_title = art["idx_to_title"]
@@ -923,6 +925,7 @@ def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> l
     scored = sorted(enumerate(agg_sim), key=lambda x: x[1], reverse=True)
 
     excluded = set(fav_tmdb) | seen
+    title_to_tmdb = movie_service.title_to_id()
     ranked_movies = []
     for row_idx, score in scored:
         if len(ranked_movies) >= n:
@@ -930,16 +933,11 @@ def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> l
         title = idx_to_title.get(row_idx)
         if not title:
             continue
-        matches = movie_service.df[movie_service.df["title"] == title]
-        if matches.empty:
+        tmdb_id = title_to_tmdb.get(title)
+        if tmdb_id is None or tmdb_id in excluded:
             continue
-        tmdb_id = int(matches.iloc[0]["id"])
-        if tmdb_id in excluded:
+        if lang_set and movie_service.language_of(tmdb_id) not in lang_set:
             continue
-        if lang_set:
-            movie_obj = movie_service.get_by_id(tmdb_id, enrich=False)
-            if movie_obj and movie_obj.get("original_language", "en") not in lang_set:
-                continue
         ranked_movies.append((tmdb_id, score))
 
     movies_by_id = {
@@ -995,7 +993,7 @@ def _genre_discovery(fav_genres, watched_tmdb, fav_tmdb, preferred_languages=Non
         movie = movie_service.get_by_id(int(tmdb), enrich=False)
         if not movie:
             continue
-        if lang_set and movie.get("original_language", "en") not in lang_set:
+        if lang_set and movie_service.language_of(int(tmdb)) not in lang_set:
             continue
         movie_genres = set(movie.get("genres", []))
         fav_set = set(fav_genres)
