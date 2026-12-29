@@ -3,6 +3,7 @@
 import ast
 import logging
 import pathlib
+import threading
 
 import pandas as pd
 
@@ -50,6 +51,7 @@ class MovieService:
     """Load the recommendation catalog once and enrich responses through TMDB."""
 
     _instance = None
+    _load_lock = threading.Lock()
 
     def __new__(cls):
         if cls._instance is None:
@@ -72,8 +74,14 @@ class MovieService:
         return self._tmdb.clear_cache()
 
     def _load(self):
+        """Load the catalog once, even when several threads ask at the same time."""
         if self._ready:
             return
+        with self._load_lock:
+            if not self._ready:
+                self._load_catalog()
+
+    def _load_catalog(self):
         try:
             self._load_movies()
             self._load_credits()
@@ -99,6 +107,7 @@ class MovieService:
             "backdrop_path",
             "tagline",
             "runtime",
+            "original_language",
         ]
         header = pd.read_csv(
             DATA_DIR / "movies_metadata.csv", nrows=0, low_memory=False
@@ -179,6 +188,9 @@ class MovieService:
             "runtime": int(local_runtime) if local_runtime else None,
             "metadata_source": "dataset",
         }
+        language = _clean_scalar(row.get("original_language"))
+        if language:
+            movie["original_language"] = language
         credits = self._credits.get(tmdb_id, {})
         movie["cast"] = credits.get("cast", [])
         movie["director"] = credits.get("director")
@@ -218,6 +230,7 @@ class MovieService:
                 "production_companies",
             ):
                 movie[field] = live.get(field)
+            movie["original_language"] = movie.get("original_language") or language
             movie["metadata_source"] = "tmdb"
 
         movie["vote_average"] = round(float(movie.get("vote_average") or 0), 1)
@@ -247,6 +260,23 @@ class MovieService:
             for row in rows
         ]
         return [movie for movie in movies if movie.get("title")]
+
+    def language_of(self, tmdb_id: int) -> str | None:
+        """Original language of a catalog movie, "en" if unrecorded, None if unknown."""
+        self._load()
+        row = self._by_id.get(int(tmdb_id))
+        if not row:
+            return None
+        return _clean_scalar(row.get("original_language")) or "en"
+
+    def title_to_id(self) -> dict:
+        """Title to TMDB id; the first row wins when two movies share a title."""
+        self._load()
+        if getattr(self, "_title_ids_source", None) is not self.df:
+            unique = self.df.drop_duplicates("title")
+            self._title_ids = dict(zip(unique["title"], unique["id"].astype(int)))
+            self._title_ids_source = self.df
+        return self._title_ids
 
     def search(self, query: str, limit: int = 10) -> list:
         self._load()
