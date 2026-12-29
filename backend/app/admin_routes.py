@@ -84,9 +84,14 @@ def _serialize_user(user):
 @admin_bp.route("/auth/login", methods=["POST"])
 def admin_login():
     data = request.get_json(silent=True) or {}
-    email = str(data.get("email", "")).strip().lower()
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    email = data.get("email", "")
     password = data.get("password", "")
-    if not email or not password:
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify({"error": "Email and password must be strings"}), 400
+    email = email.strip().lower()
+    if not email or not password or len(email) > 254 or len(password) > 128:
         return jsonify({"error": "Email and password are required"}), 400
 
     admin = AdminAccount.query.filter_by(email=email).first()
@@ -125,9 +130,13 @@ def admin_logout():
 @admin_bp.route("/auth/reset-password", methods=["POST"])
 def reset_admin_password():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
     raw_token = data.get("token", "")
     new_password = data.get("newPassword", "")
-    if not raw_token or len(new_password) < 12:
+    if (not isinstance(raw_token, str) or not isinstance(new_password, str)
+            or not raw_token or len(raw_token) > 256
+            or not 12 <= len(new_password) <= 128):
         return jsonify({
             "error": "A valid token and a 12-character password are required"
         }), 400

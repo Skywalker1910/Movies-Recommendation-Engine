@@ -11,6 +11,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from .extensions import db, bcrypt
 from .models import User
+from .input_validation import object_body, text_value, string_list, movie_ids, movie_id as valid_movie_id
 
 user_bp = Blueprint("user", __name__)
 
@@ -29,24 +30,31 @@ def get_profile():
 @jwt_required()
 def update_profile():
     user = _current_user()
-    data = request.get_json(silent=True) or {}
-
-    if "firstName" in data:
-        user.first_name = data["firstName"].strip()
-    if "lastName" in data:
-        user.last_name = data["lastName"].strip()
-    if "favoriteGenres" in data:
-        user.favorite_genres = data["favoriteGenres"]
-    if "favoriteMovies" in data:
-        user.favorite_movies = data["favoriteMovies"]
-    if "preferredLanguages" in data:
-        user.preferred_languages = data["preferredLanguages"]
-    if "preferences" in data:
-        prefs = data["preferences"]
-        if "includeWatched" in prefs:
-            user.include_watched = bool(prefs["includeWatched"])
-        if "watchingFrequency" in prefs:
-            user.watching_frequency = prefs["watchingFrequency"]
+    try:
+        data = object_body(request.get_json(silent=True))
+        if "firstName" in data:
+            user.first_name = text_value(data["firstName"], "firstName")
+        if "lastName" in data:
+            user.last_name = text_value(data["lastName"], "lastName")
+        if "favoriteGenres" in data:
+            user.favorite_genres = string_list(data["favoriteGenres"], "favoriteGenres")
+        if "favoriteMovies" in data:
+            user.favorite_movies = movie_ids(data["favoriteMovies"], "favoriteMovies")
+        if "preferredLanguages" in data:
+            user.preferred_languages = string_list(data["preferredLanguages"], "preferredLanguages", 30, 8)
+        if "preferences" in data:
+            prefs = object_body(data["preferences"])
+            if "includeWatched" in prefs:
+                if not isinstance(prefs["includeWatched"], bool):
+                    raise ValueError("includeWatched must be a boolean")
+                user.include_watched = prefs["includeWatched"]
+            if "watchingFrequency" in prefs:
+                if prefs["watchingFrequency"] not in ("daily", "weekly", "monthly"):
+                    raise ValueError("Invalid watchingFrequency")
+                user.watching_frequency = prefs["watchingFrequency"]
+    except ValueError as exc:
+        db.session.rollback()
+        return jsonify({"error": str(exc)}), 400
 
     db.session.commit()
     return jsonify(user.to_dict())
@@ -57,13 +65,18 @@ def update_profile():
 def change_password():
     user = _current_user()
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
     current     = data.get("currentPassword", "")
     new_password = data.get("newPassword", "")
 
+    if (not isinstance(current, str) or not isinstance(new_password, str)
+            or len(current) > 128):
+        return jsonify({"error": "Passwords must be strings"}), 400
     if not bcrypt.check_password_hash(user.password_hash, current):
         return jsonify({"error": "Current password is incorrect"}), 403
-    if len(new_password) < 8:
-        return jsonify({"error": "New password must be at least 8 characters"}), 400
+    if not 8 <= len(new_password) <= 128:
+        return jsonify({"error": "New password must be 8 to 128 characters"}), 400
 
     user.password_hash = bcrypt.generate_password_hash(new_password).decode("utf-8")
 
@@ -80,13 +93,16 @@ def change_password():
 @jwt_required()
 def mark_watched():
     user = _current_user()
-    data = request.get_json(silent=True) or {}
-    movie_id = data.get("movieId")
-    if movie_id is None:
-        return jsonify({"error": "movieId is required"}), 400
+    try:
+        data = object_body(request.get_json(silent=True))
+        movie_id = valid_movie_id(data.get("movieId"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
     watched = user.watched_movies
     if movie_id not in watched:
+        if len(watched) >= 1000:
+            return jsonify({"error": "Watched movie limit reached"}), 400
         watched.append(movie_id)
         user.watched_movies = watched
         db.session.commit()

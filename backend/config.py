@@ -4,7 +4,7 @@ Multi-environment configuration.
 Tech-stack rationale:
   - Flask: lightweight, battle-tested, great ML-library interop (scipy, numpy)
   - Flask-JWT-Extended: stateless auth → horizontal scaling on EC2 / App Service
-  - SQLAlchemy: ORM abstraction over SQLite (dev) → PostgreSQL (prod) seamlessly
+  - SQLAlchemy: ORM abstraction over SQLite and PostgreSQL
   - Flask-Bcrypt: industry-standard password hashing (bcrypt cost factor ≥ 12)
 """
 import os
@@ -21,8 +21,9 @@ class Config:
     """Shared base settings."""
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-CHANGE-IN-PROD")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    MAX_CONTENT_LENGTH = 64 * 1024
 
-    # JWT — stateless: no server-side session → scales to 10K+ users easily
+    # JWT access tokens are checked against account and revocation state.
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "jwt-dev-secret-CHANGE-IN-PROD")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(
         hours=int(os.environ.get("JWT_EXPIRES_HOURS", 24))
@@ -52,7 +53,7 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
-    # On AWS RDS / Azure SQL: export DATABASE_URL=postgresql://user:pass@host/db
+    # The current EC2 deployment uses SQLite; DATABASE_URL can override it.
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///movie_db.sqlite")
     JWT_COOKIE_SECURE = True
 
@@ -69,3 +70,16 @@ config = {
     "testing": TestingConfig,
     "default": DevelopmentConfig,
 }
+
+
+def validate_production_secrets(app):
+    """Refuse known development, short, or reused signing keys in production."""
+    keys = [app.config.get(name) for name in (
+        "SECRET_KEY", "JWT_SECRET_KEY", "ADMIN_JWT_SECRET_KEY"
+    )]
+    if any(
+        not isinstance(key, str) or len(key) < 32
+        or key.startswith(("dev-", "jwt-dev-", "admin-jwt-dev-", "CHANGE_ME"))
+        for key in keys
+    ) or len(set(keys)) != len(keys):
+        raise RuntimeError("Production signing keys must be distinct values of at least 32 characters; generate random keys")
