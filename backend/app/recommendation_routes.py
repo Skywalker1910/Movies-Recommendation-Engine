@@ -12,6 +12,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from .models import User
 from .ml_service import get_recommendations
+from .input_validation import object_body, string_list, movie_ids
 
 rec_bp = Blueprint("recommendations", __name__)
 
@@ -23,7 +24,7 @@ def recommendations():
 
     section = request.args.get("section", "recommended")   # recommended | favorites | trending
     try:
-        n   = min(int(request.args.get("n", 20)), 50)
+        n   = min(max(int(request.args.get("n", 20)), 1), 50)
     except (TypeError, ValueError):
         n   = 20
 
@@ -46,7 +47,7 @@ def recommendations():
 def similar_movies(tmdb_id):
     """Content-based similar movies — no auth required."""
     try:
-        n = min(int(request.args.get("n", 10)), 30)
+        n = min(max(int(request.args.get("n", 10)), 1), 30)
     except (TypeError, ValueError):
         n = 10
     recs = get_recommendations(
@@ -60,21 +61,24 @@ def similar_movies(tmdb_id):
 @rec_bp.route("/preview", methods=["POST"])
 def preview_recommendations():
     """Public preview — returns recommendations for given genres + movies without auth."""
-    body = request.get_json(silent=True) or {}
-    genres = body.get("genres", [])
-    movie_ids = body.get("movieIds", [])
+    try:
+        body = object_body(request.get_json(silent=True))
+        genres = string_list(body.get("genres", []), "genres", 6)
+        ids = movie_ids(body.get("movieIds", []), "movieIds", 5)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
 
-    if not genres and not movie_ids:
+    if not genres and not ids:
         return jsonify({"error": "Provide genres or movieIds"}), 400
 
     try:
-        n = min(int(body.get("n", 12)), 30)
+        n = min(max(int(body.get("n", 12)), 1), 30)
     except (TypeError, ValueError):
         n = 12
 
     recs = get_recommendations(
-        favorite_movie_tmdb_ids=[int(m) for m in movie_ids[:5]],
-        favorite_genres=[str(g) for g in genres[:6]],
+        favorite_movie_tmdb_ids=ids,
+        favorite_genres=genres,
         n=n,
         section="recommended",
     )

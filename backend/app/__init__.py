@@ -26,6 +26,9 @@ def create_app(env: str = "development") -> Flask:
     # Load config
     from config import config as cfg_map
     app.config.from_object(cfg_map.get(env, cfg_map["default"]))
+    if env == "production":
+        from config import validate_production_secrets
+        validate_production_secrets(app)
 
     # Initialise extensions
     CORS(app, origins=app.config.get("CORS_ORIGINS", ["http://localhost:3000"]))
