@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowLeft, Star, X, Film } from 'lucide-react';
-import { moviesAPI } from '../api/api';
+import useMovieSearch from '../hooks/useMovieSearch';
 import PosterImage from '../components/PosterImage';
 import MovieCard from '../components/MovieCard';
 import { SkeletonRow } from '../components/SkeletonCard';
@@ -51,30 +51,11 @@ export default function PreviewPage() {
 
   const [genres, setGenres] = useState([]);
   const [movieSearch, setMovieSearch] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
   const [favMovies, setFavMovies] = useState([]);
-  const [searching, setSearching] = useState(false);
+  const { results: searchResults, searching } = useMovieSearch(movieSearch, { delay: 350, minLength: 1 });
 
   const [recs, setRecs] = useState([]);
   const [recsLoading, setRecsLoading] = useState(false);
-
-  const doSearch = useCallback(async q => {
-    if (!q.trim()) { setSearchResults([]); return; }
-    setSearching(true);
-    try {
-      const res = await moviesAPI.search(q, 8);
-      setSearchResults(res.data);
-    } catch (_) {
-      setSearchResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(() => doSearch(movieSearch), 350);
-    return () => clearTimeout(t);
-  }, [movieSearch, doSearch]);
 
   const toggleGenre = g =>
     setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
