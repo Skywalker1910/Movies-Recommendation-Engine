@@ -11,6 +11,7 @@ from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identi
 from .extensions import db, bcrypt
 from .models import PasswordResetToken, User, utc_now
 from .input_validation import object_body, text_value, string_list, movie_ids
+from .limits import login_limits, signup_limit, reset_limit
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -26,6 +27,7 @@ def _create_user_token(user):
 
 
 @auth_bp.route("/register", methods=["POST"])
+@signup_limit
 def register():
     try:
         data = object_body(request.get_json(silent=True))
@@ -70,6 +72,7 @@ def register():
 
 
 @auth_bp.route("/login", methods=["POST"])
+@login_limits
 def login():
     data     = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
@@ -111,6 +114,7 @@ def me():
 
 
 @auth_bp.route("/reset-password", methods=["POST"])
+@reset_limit
 def reset_password():
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):

@@ -23,6 +23,7 @@ from .admin_service import (
     revoke_user_tokens,
 )
 from .extensions import bcrypt, db
+from .limits import login_limits, reset_limit
 from .models import (
     AdminAccount,
     AdminActivityEvent,
@@ -82,6 +83,7 @@ def _serialize_user(user):
 
 
 @admin_bp.route("/auth/login", methods=["POST"])
+@login_limits
 def admin_login():
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
@@ -128,6 +130,7 @@ def admin_logout():
 
 
 @admin_bp.route("/auth/reset-password", methods=["POST"])
+@reset_limit
 def reset_admin_password():
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):

@@ -10,6 +10,7 @@ DELETE /user/watch/<tmdb_id> — Remove movie from watched list
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from .extensions import db, bcrypt
+from .limits import password_change_limit
 from .models import User
 from .input_validation import object_body, text_value, string_list, movie_ids, movie_id as valid_movie_id
 
@@ -61,6 +62,7 @@ def update_profile():
 
 
 @user_bp.route("/password", methods=["PUT"])
+@password_change_limit
 @jwt_required()
 def change_password():
     user = _current_user()

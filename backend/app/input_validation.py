@@ -45,3 +45,12 @@ def movie_id(value):
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ValueError("movieId must be a positive integer")
     return value
+
+
+def bounded_int(value, default, minimum, maximum):
+    """Parse a query or body number and keep it inside [minimum, maximum]."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return min(max(number, minimum), maximum)
