@@ -1,0 +1,68 @@
+# The serving hybrid: EASE + Mult-VAE + recency
+
+This is what the application uses for an account that is not linked to a MovieLens user and has liked at least one film the model knows. It replaced the earlier blend's content-and-genre ranking for those accounts, and NeuMF was removed from serving.
+
+## Why the change
+
+Measured offline for a new user, the previous live ranker scored below a plain list of recently popular films. NeuMF could not help: it needs an embedding learned for the user in training, so it never ran for someone who had just signed up.
+
+## The model
+
+```
+score = EASE + w_vae * Mult-VAE + w_recent * recent popularity
+```
+
+| Part | What it is | What it learns |
+|---|---|---|
+| EASE | A linear item-to-item model with a closed-form solution | Which films are liked together |
+| Mult-VAE | A variational autoencoder with a multinomial likelihood (600 hidden, 200 latent units) | A taste profile from any set of liked films |
+| Recency | `log(1 + ratings since 2014)` | What people watch now |
+
+Each part is scaled to 0..1 before the weighted sum. Neither model uses a user ID. A chosen genre adds a boost on top (`genreBoost`, set by the administrator), and a language choice filters all films before the top N is taken.
+
+Settings: ratings of 4 or higher count as a like; co-liking is learned from 2010 onwards; films need 20 ratings in the training split (12,951 films); EASE keeps the 200 strongest weights per film.
+
+## Evaluation
+
+New-user protocol: users from the validation and test splits who never appear in training give their first 5 liked films; the rest of their liked films are the target. 4,000 users, half to tune every choice, half to report. NDCG@10 with a 95% bootstrap interval, from [hybrid_results.json](hybrid_results.json).
+
+| Ranker | NDCG@10 | Hit@10 |
+|---|---|---|
+| Most popular, all time | 0.230 (0.219 to 0.240) | 0.71 |
+| Most popular since 2014 | 0.325 (0.313 to 0.336) | 0.81 |
+| EASE + recency | 0.364 (0.353 to 0.375) | 0.88 |
+| **EASE + Mult-VAE + recency** | **0.373 (0.362 to 0.384)** | 0.88 |
+
+- The hybrid beats EASE + recency by 0.009 (0.005 to 0.013). Three training seeds gave 0.372 to 0.374.
+- Mult-VAE with recency but without EASE scored 0.353 in a one-off check, below EASE + recency. The two make different mistakes, so the sum beats both.
+- The NumPy serving code reproduces the training-time score exactly (0.373).
+
+### Limits
+
+- Offline only. Nothing here shows that people click or enjoy more.
+- The hit rate did not improve over EASE alone; the gain is in ordering.
+- The test split had already been looked at in earlier experiments, and the neural weight was tuned at the top of its search range.
+- The genre boost and language filter are not part of this evaluation.
+- Films with fewer than 20 training ratings, and films newer than the data (August 2017), can never be recommended by it. Favorite-film text similarity (TF-IDF) still covers the favorites row.
+- "Popular" means popular up to 2017.
+
+## Serving
+
+| | |
+|---|---|
+| Model file | `models/hybrid_model.npz`, about 40 MB, plain arrays (no pickle) |
+| Code | `backend/app/hybrid.py`, NumPy and SciPy only |
+| Scoring time | median 36 ms per request on a laptop |
+| Memory | about 80 MB of arrays; the whole backend held about 580 MB, down from about 1.4 GB with PyTorch loaded |
+
+Each result carries the liked film that contributed most through EASE, shown as "Because you liked …".
+
+## Retraining and releasing
+
+```
+python scripts/train_hybrid.py --seeds 0 1 2     # needs PyTorch; minutes on a GPU
+python scripts/upload_models_hf.py --only hybrid_model.npz
+sha256sum models/hybrid_model.npz                # put the line in deploy/models.sha256
+```
+
+Use `--only`: without it the script uploads every local model file and can overwrite newer published ones. On deploy, `deploy/fetch-models.sh` downloads the file and refuses one whose checksum differs; without a matching file the application falls back to the content-and-popularity ranking, and `/health` reports `"recommender": "fallback"`.

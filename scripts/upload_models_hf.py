@@ -33,6 +33,7 @@ PRODUCTION_FILES = [
     "ncf_movie_enc.pkl",
     "tfidf_matrix.npz",
     "title_to_idx.pkl",
+    "hybrid_model.npz",
 ]
 
 TRAINING_FILES = [
@@ -56,6 +57,9 @@ def main():
                         help="Create a tag on HF repo (e.g. v2-models)")
     parser.add_argument("--v3", action="store_true",
                         help="Upload v3 candidate models from models/v3/")
+    parser.add_argument("--only", nargs="+", metavar="FILE",
+                        help="Upload just these files from models/. Use this to add one "
+                             "model without overwriting the others with local copies")
     args = parser.parse_args()
 
     api = HfApi()
@@ -69,8 +73,8 @@ def main():
     with tempfile.TemporaryDirectory() as staging:
         staging = pathlib.Path(staging)
 
-        files_to_upload = list(PRODUCTION_FILES)
-        if args.include_training:
+        files_to_upload = list(args.only or PRODUCTION_FILES)
+        if args.include_training and not args.only:
             files_to_upload += TRAINING_FILES
 
         copied = 0

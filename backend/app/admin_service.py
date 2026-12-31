@@ -24,7 +24,6 @@ from .models import (
 DEFAULT_MODEL_CONFIG = {
     "popularityWeight": 1.0,
     "funkSvdWeight": 0.35,
-    "neuMfWeight": 0.15,
     "genreBoost": 0.25,
     "candidatePoolSize": 400,
     "similarUserCount": 5,
