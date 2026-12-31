@@ -17,11 +17,14 @@ EXPOSE 5000
 
 ENV FLASK_APP=run.py
 
-# Gunicorn: 1 worker for t3.micro (1GB RAM) — 2 workers OOM on CSV load
+# Gunicorn: 1 worker for t3.micro (1GB RAM) — 2 workers OOM on CSV load.
+# Threads share that memory, so one slow request no longer blocks every visitor.
 # Timeout 300s allows lazy catalog + ML model loading on first request
 CMD ["gunicorn", "run:application", \
      "--bind", "0.0.0.0:5000", \
      "--workers", "1", \
+     "--worker-class", "gthread", \
+     "--threads", "4", \
      "--preload", \
      "--timeout", "300", \
      "--access-logfile", "-"]

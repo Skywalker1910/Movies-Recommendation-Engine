@@ -14,7 +14,8 @@ truststore.inject_into_ssl()
 
 from flask import Flask, jsonify
 from flask_cors import CORS
-from .extensions import db, jwt, bcrypt
+from werkzeug.middleware.proxy_fix import ProxyFix
+from .extensions import db, jwt, bcrypt, limiter
 
 
 def create_app(env: str = "development") -> Flask:
@@ -26,12 +27,21 @@ def create_app(env: str = "development") -> Flask:
     # Load config
     from config import config as cfg_map
     app.config.from_object(cfg_map.get(env, cfg_map["default"]))
+    if env == "production":
+        from config import validate_production_secrets
+        validate_production_secrets(app)
 
     # Initialise extensions
     CORS(app, origins=app.config.get("CORS_ORIGINS", ["http://localhost:3000"]))
     db.init_app(app)
     jwt.init_app(app)
     bcrypt.init_app(app)
+    limiter.init_app(app)
+
+    # Behind nginx every request arrives from the proxy, so read the real client
+    # address from the header nginx appends. Trust only as many hops as we run.
+    if app.config.get("TRUSTED_PROXY_COUNT"):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=app.config["TRUSTED_PROXY_COUNT"])
 
     @jwt.token_in_blocklist_loader
     def token_is_revoked(_header, payload):
@@ -77,6 +87,7 @@ def create_app(env: str = "development") -> Flask:
 
     # Health / readiness probe (used by AWS ALB / Azure App Service)
     @app.route("/health")
+    @limiter.exempt
     def health():
         from .movie_service import movie_service
 
@@ -89,6 +100,10 @@ def create_app(env: str = "development") -> Flask:
         })
 
     # Global error handlers
+    @app.errorhandler(429)
+    def too_many_requests(_e):
+        return jsonify({"error": "Too many requests. Please wait a moment and try again."}), 429
+
     @app.errorhandler(404)
     def not_found(_e):
         return jsonify({"error": "Not found"}), 404
