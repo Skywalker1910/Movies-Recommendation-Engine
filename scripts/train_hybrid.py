@@ -326,7 +326,7 @@ def main():
     results["modelFile"] = {"bytes": args.out.stat().st_size}
     args.report.write_text(json.dumps(results, indent=2) + "\n")
     # The landing page reads its scores from this copy.
-    page = ROOT / "frontend" / "src" / "data" / "modelResults.json"
+    page = ROOT / "frontend" / "src" / "content" / "modelResults.json"
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(json.dumps(results, indent=2) + "\n")
     print(json.dumps(results, indent=2))

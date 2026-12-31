@@ -8,7 +8,7 @@ A graduate-level study of movie recommendation methods with a Flask API, React a
 
 ## Purpose
 
-The research compares content retrieval, memory-based collaborative filtering, matrix factorization, a neural recommender, and hybrid ranking. The application demonstrates how selected artifacts can serve recommendations when an account has little or no rating history. An account without a MovieLens user mapping receives content, genre, and popularity-based results; synthetic demo accounts do not retrain collaborative models.
+The research compares content retrieval, memory-based collaborative filtering, matrix factorization, neural recommenders, and hybrid ranking. The application serves a hybrid of EASE, a Mult-VAE neural network, and recent popularity, which works from the films a new user says they like. Accounts linked to a MovieLens user add FunkSVD to content, genre, and popularity signals instead; synthetic demo accounts do not retrain models.
 
 ## System at a glance
 
@@ -43,8 +43,8 @@ The notebooks produce offline model artifacts. The API loads them when recommend
 | User- and item-based CF | Offline memory-based baselines | RMSE **0.9653** and **0.9647** |
 | User-mean TruncatedSVD | Offline latent-factor baseline | RMSE **0.9582**; NDCG@10 **0.1123** |
 | FunkSVD | Rating predictor used for mapped MovieLens users | RMSE **0.7600** |
-| NeuMF | Optional neural score for mapped users and movies | Local serving artifact v2 RMSE **0.8543**; notebook v1 **1.0725** |
-| Hybrid ranking | Uses available signals for serving | Notebook weighted-blend RMSE **1.0064** on a separate validation sample |
+| NeuMF | Neural collaborative filtering study, not served | Local v2 RMSE **0.8543**; notebook v1 **1.0725** |
+| EASE + Mult-VAE + recency | Served to new users | NDCG@10 **0.373** for users giving 5 liked films (popular since 2014: 0.325); [details](documents/data_science/10_hybrid_recommender.md) |
 
 These are **not one common benchmark**. Content precision uses genre overlap; rating experiments sample users with substantial histories, with later retraining scripts using their own sampled evaluation sets; the notebook hybrid uses a separate 5,000-pair validation sample. The Ridge meta-learner was evaluated on its training sample and is **not** served. See the [model guide](documents/data_science/models.md) for data splits, formulas, model versions, settings, evaluation protocols, and links to each experiment.
 
