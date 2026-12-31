@@ -35,7 +35,7 @@ The TMDB client uses a fixed TMDB API origin and configured API credentials; no 
 
 ## Residual risks and follow-up
 
-Public login, registration, password reset, preview recommendations, and similar movie endpoints have no application rate limit. Repeated requests can consume CPU or facilitate credential guessing. Add rate limiting at the reverse proxy or a shared backend store, with stricter limits for authentication and expensive recommendation paths. An in-process counter would not work reliably across multiple workers.
+Update, 29 December 2026: the application now limits requests per client address (300 a minute by default, with tighter limits for sign-in, sign-up, password reset and change, search and preview), limits failed sign-ins per account, and clamps every list size. Counters are held in memory, which is correct only while there is one gunicorn worker process; use a shared store such as Redis before adding workers or servers. The per-account limit lets an attacker lock a known address out of signing in for up to an hour. Sign-up still reveals whether an address is registered. These limits do not stop a large distributed flood, which needs a CDN or firewall in front of the server.
 
 The remaining npm audit findings need triage by whether each package runs in the browser, in the build stage, or only in the development server. The production frontend image serves compiled static files through nginx. Do not apply a broad automatic dependency fix without testing the build and application behavior.
 

@@ -8,26 +8,23 @@ POST /movies/batch              — Bulk fetch {ids: [tmdb_id, ...]}
 """
 from flask import Blueprint, request, jsonify
 from .movie_service import movie_service
+from .extensions import limiter
+from .input_validation import object_body, movie_ids, bounded_int
 
 movie_bp = Blueprint("movies", __name__)
 
 
 @movie_bp.route("/search", methods=["GET"])
+@limiter.limit("120 per minute")
 def search():
-    q     = request.args.get("q", "").strip()
-    try:
-        limit = min(int(request.args.get("limit", 10)), 50)
-    except (TypeError, ValueError):
-        limit = 10
+    q     = request.args.get("q", "").strip()[:100]
+    limit = bounded_int(request.args.get("limit"), 10, 1, 50)
     return jsonify(movie_service.search(q, limit=limit))
 
 
 @movie_bp.route("/trending", methods=["GET"])
 def trending():
-    try:
-        limit = min(int(request.args.get("limit", 20)), 100)
-    except (TypeError, ValueError):
-        limit = 20
+    limit = bounded_int(request.args.get("limit"), 20, 1, 100)
     return jsonify(movie_service.get_trending(limit=limit))
 
 
@@ -41,8 +38,11 @@ def get_movie(tmdb_id):
 
 @movie_bp.route("/batch", methods=["POST"])
 def batch():
-    data = request.get_json(silent=True) or {}
-    ids  = data.get("ids", [])
+    try:
+        data = object_body(request.get_json(silent=True))
+        ids = movie_ids(data.get("ids", []), "ids", 100)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     if not ids:
         return jsonify([])
-    return jsonify(movie_service.get_by_ids(ids[:100]))  # hard cap
+    return jsonify(movie_service.get_by_ids(ids))

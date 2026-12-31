@@ -10,6 +10,8 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from .extensions import db, bcrypt
 from .models import PasswordResetToken, User, utc_now
+from .input_validation import object_body, text_value, string_list, movie_ids
+from .limits import login_limits, signup_limit, reset_limit
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -25,24 +27,27 @@ def _create_user_token(user):
 
 
 @auth_bp.route("/register", methods=["POST"])
+@signup_limit
 def register():
-    data = request.get_json(silent=True) or {}
-
-    first_name         = (data.get("firstName") or "").strip()
-    last_name          = (data.get("lastName") or "").strip()
-    email              = (data.get("email") or "").strip().lower()
-    password           = data.get("password", "")
-    favorite_genres      = data.get("favoriteGenres", [])
-    favorite_movies      = data.get("favoriteMovies", [])   # list of TMDB ids
-    preferred_languages  = data.get("preferredLanguages", ["en"])
-    include_watched      = bool(data.get("includeWatched", False))
-    watching_frequency   = data.get("watchingFrequency", "weekly")
-
-    # ── Validation ─────────────────────────────────────────────────────────
-    if not all([first_name, last_name, email, password]):
-        return jsonify({"error": "All fields are required"}), 400
-    if len(password) < 8:
-        return jsonify({"error": "Password must be at least 8 characters"}), 400
+    try:
+        data = object_body(request.get_json(silent=True))
+        first_name = text_value(data.get("firstName"), "firstName")
+        last_name = text_value(data.get("lastName"), "lastName")
+        email = text_value(data.get("email"), "email", 255).lower()
+        password = data.get("password")
+        if "@" not in email or not isinstance(password, str) or not 8 <= len(password) <= 128:
+            raise ValueError("A valid email and an 8 to 128 character password are required")
+        favorite_genres = string_list(data.get("favoriteGenres", []), "favoriteGenres")
+        favorite_movies = movie_ids(data.get("favoriteMovies", []), "favoriteMovies")
+        preferred_languages = string_list(data.get("preferredLanguages", ["en"]), "preferredLanguages", 30, 8)
+        include_watched = data.get("includeWatched", False)
+        if not isinstance(include_watched, bool):
+            raise ValueError("includeWatched must be a boolean")
+        watching_frequency = data.get("watchingFrequency", "weekly")
+        if watching_frequency not in ("daily", "weekly", "monthly"):
+            raise ValueError("Invalid watchingFrequency")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists"}), 409
 
@@ -67,12 +72,18 @@ def register():
 
 
 @auth_bp.route("/login", methods=["POST"])
+@login_limits
 def login():
     data     = request.get_json(silent=True) or {}
-    email    = (data.get("email") or "").strip().lower()
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    email    = data.get("email", "")
     password = data.get("password", "")
+    if not isinstance(email, str) or not isinstance(password, str):
+        return jsonify({"error": "Email and password must be strings"}), 400
+    email = email.strip().lower()
 
-    if not email or not password:
+    if not email or not password or len(email) > 255 or len(password) > 128:
         return jsonify({"error": "Email and password are required"}), 400
 
     user = User.query.filter_by(email=email).first()
@@ -103,11 +114,16 @@ def me():
 
 
 @auth_bp.route("/reset-password", methods=["POST"])
+@reset_limit
 def reset_password():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
     raw_token = data.get("token", "")
     new_password = data.get("newPassword", "")
-    if not raw_token or len(new_password) < 8:
+    if (not isinstance(raw_token, str) or not isinstance(new_password, str)
+            or not raw_token or len(raw_token) > 256
+            or not 8 <= len(new_password) <= 128):
         return jsonify({"error": "A valid token and an 8-character password are required"}), 400
 
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
