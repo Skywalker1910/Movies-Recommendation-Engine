@@ -36,6 +36,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    // Revoke on the server too. Signing out here must not wait for, or depend on, it.
+    const current = localStorage.getItem('token');
+    if (current) authAPI.logout(current)?.catch(() => {});
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);

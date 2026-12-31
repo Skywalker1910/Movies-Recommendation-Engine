@@ -490,7 +490,6 @@ def _validated_model_config(payload):
     float_ranges = {
         "popularityWeight": (0.0, 5.0),
         "funkSvdWeight": (0.0, 5.0),
-        "neuMfWeight": (0.0, 5.0),
         "genreBoost": (0.0, 2.0),
         "minimumSimilarity": (0.0, 1.0),
     }
@@ -516,7 +515,7 @@ def _validated_model_config(payload):
             raise ValueError(f"{field} must be between {minimum} and {maximum}")
         result[field] = value
     if not any(result[field] > 0 for field in (
-        "popularityWeight", "funkSvdWeight", "neuMfWeight"
+        "popularityWeight", "funkSvdWeight"
     )):
         raise ValueError("At least one ranking weight must be greater than zero")
     return result

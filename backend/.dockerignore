@@ -1,0 +1,8 @@
+# Secrets arrive as environment variables at run time; never bake them into an image.
+.env
+.env.*
+instance/
+*.db
+__pycache__/
+*.pyc
+.pytest_cache/

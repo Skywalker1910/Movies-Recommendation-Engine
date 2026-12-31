@@ -63,10 +63,12 @@ The notebook builds a pool of up to 500 Bayesian-ranked movies, removes movies a
 
 ## Application relationship
 
-The Flask service implements a separate availability-based hybrid path using favorite movies, favorite genres, FunkSVD, optional NeuMF, TF-IDF, and popularity. It builds a diversified pool of 400 candidates by default rather than the notebook's popularity-only pool of up to 500. A local artifact-load check found NeuMF available. Collaborative scores are used only for accounts mapped to MovieLens users. The Ridge model is not served, and the live blend has no separately reported held-out score. See the [model guide](models.md#hybrid-models-and-live-ranking).
+The notebook's hybrid is a research experiment. The application ranks new users with the [EASE + Mult-VAE hybrid](10_hybrid_recommender.md), and accounts linked to a MovieLens user with a blend of FunkSVD, TF-IDF, genre and popularity signals. NeuMF and the Ridge model are not served.
 
 ## Limitations
 
+- **The content signal never fired in this notebook.** Notebook 05 saves title keys in lower case and notebook 09 looks them up with the original case, so seeded and unseeded results are identical. The reported hybrid numbers do not include content similarity.
+- **The popularity weights were searched with two missing (`NaN`) Bayesian scores**, so treat that search as unreliable.
 - The hybrid experiment and individual models use different evaluation samples.
 - Coverage improves, but diversity, novelty, calibration, and fairness are not measured.
 - Candidate generation begins with popularity and can reinforce popularity bias.
