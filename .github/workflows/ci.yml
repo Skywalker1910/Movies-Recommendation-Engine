@@ -21,10 +21,10 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/constraints.txt
 
       - name: Install dependencies
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt -c constraints.txt pytest
 
       - name: Run backend tests
         run: python -m pytest tests/ -v
@@ -67,6 +67,7 @@ jobs:
         run: |
           docker run -d --name smoke -p 5000:5000 \
             -e FLASK_ENV=production \
+            -e HF_HUB_OFFLINE=1 \
             -e SECRET_KEY="$(openssl rand -hex 32)" \
             -e JWT_SECRET_KEY="$(openssl rand -hex 32)" \
             -e ADMIN_JWT_SECRET_KEY="$(openssl rand -hex 32)" \
@@ -83,3 +84,21 @@ jobs:
 
       - name: Build frontend image
         run: docker build -t movie-frontend --build-arg REACT_APP_API_URL="" frontend
+
+      # A mistake in nginx.conf would take the whole site down on deploy.
+      - name: Start the web server and check its headers
+        run: |
+          live=certs/live/movies.adityamore.dev
+          mkdir -p "$live"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=ci \
+            -keyout "$live/privkey.pem" -out "$live/fullchain.pem"
+          docker run -d --name web --add-host backend:127.0.0.1 \
+            -v "$PWD/certs:/etc/letsencrypt:ro" -p 8443:443 movie-frontend
+          sleep 3
+          docker logs web
+          host='Host: movies.adityamore.dev'
+          curl -ksSf -D home.txt -o /dev/null -H "$host" https://localhost:8443/
+          curl -ksSf -D preview.txt -o /dev/null -H "$host" https://localhost:8443/preview
+          grep -i '^content-security-policy:' home.txt
+          grep -i '^x-frame-options: DENY' home.txt
+          ! grep -i '^x-frame-options' preview.txt

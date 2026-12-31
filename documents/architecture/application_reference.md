@@ -153,7 +153,7 @@ Artifacts are loaded lazily on the first recommendation request. The service com
 2. TF-IDF similarity for favorite-movie seeds.
 3. Bayesian popularity and favorite-genre boosts for cold-start users.
 
-NeuMF is optional at runtime. The serving class matches the current checkpoint layout; a local artifact-load check succeeded for FunkSVD, NeuMF, and the content model. The administration model inventory reports actual availability for each deployment.
+Accounts without a MovieLens link and with a known liked film are ranked by the [EASE + Mult-VAE hybrid](../data_science/10_hybrid_recommender.md) instead. NeuMF is not served. The administration model inventory reports actual availability for each deployment.
 
 ## Database
 

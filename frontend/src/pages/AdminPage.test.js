@@ -37,7 +37,7 @@ beforeEach(() => {
   adminAPI.users.mockResolvedValue({ data: { items: [user], total: 1 } });
   adminAPI.modelConfig.mockResolvedValue({ data: {
     active: { id: 1, config: {
-      popularityWeight: 1, funkSvdWeight: 0.35, neuMfWeight: 0.15,
+      popularityWeight: 1, funkSvdWeight: 0.35,
       genreBoost: 0.25, candidatePoolSize: 400, similarUserCount: 5,
       minimumSimilarity: 0,
     } }, versions: [], defaults: {},

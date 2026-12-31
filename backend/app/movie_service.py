@@ -143,30 +143,29 @@ class MovieService:
         }
 
     def _load_credits(self):
-        credits = pd.read_csv(DATA_DIR / "credits.csv")
-        credits["id"] = pd.to_numeric(credits["id"], errors="coerce")
-        credits.dropna(subset=["id"], inplace=True)
-        credits["id"] = credits["id"].astype(int)
-
+        # The file is large and only the top cast and director are kept, so read
+        # it in pieces: a single read needed several times the memory.
         self._credits = {}
-        for _, row in credits.iterrows():
-            cast = _parse_list(row.get("cast", "[]"), key="name", limit=5)
-            try:
-                crew = ast.literal_eval(row.get("crew", "[]"))
-                director = next(
-                    (
-                        member["name"]
-                        for member in crew
-                        if member.get("job") == "Director"
-                    ),
-                    None,
-                )
-            except Exception:
-                director = None
-            self._credits[int(row["id"])] = {
-                "cast": cast,
-                "director": director,
-            }
+        for chunk in pd.read_csv(DATA_DIR / "credits.csv", chunksize=2000):
+            chunk["id"] = pd.to_numeric(chunk["id"], errors="coerce")
+            for row in chunk.dropna(subset=["id"]).itertuples(index=False):
+                cast = _parse_list(getattr(row, "cast", "[]"), key="name", limit=5)
+                try:
+                    crew = ast.literal_eval(getattr(row, "crew", "[]"))
+                    director = next(
+                        (
+                            member["name"]
+                            for member in crew
+                            if member.get("job") == "Director"
+                        ),
+                        None,
+                    )
+                except Exception:
+                    director = None
+                self._credits[int(row.id)] = {
+                    "cast": cast,
+                    "director": director,
+                }
 
     def _to_dict(self, row: dict, live: dict | None = None) -> dict:
         tmdb_id = int(row["id"])

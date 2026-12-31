@@ -84,6 +84,8 @@ flowchart LR
     Split --> Test[Test: 2016 onward]
     Master --> Content[TF-IDF and popularity features]
     Train --> CF[CF, SVD, FunkSVD, NeuMF]
+    Train --> Hybrid[EASE and Mult-VAE: scripts/train_hybrid.py]
+    Hybrid --> Saved
     Val --> Eval[Notebook evaluation and hybrid experiments]
     CF --> Eval
     Content --> Eval
@@ -106,11 +108,15 @@ flowchart TD
     Seed -->|no usable seed| Genre[Genre discovery or trending]
     Section -->|recommended| Load[Lazy-load required artifacts]
     Load -->|load fails| Popular
-    Load --> Pool[Build candidate pool]
+    Load --> Known{No MovieLens link and a known liked film?}
+    Known -->|yes| New[EASE + Mult-VAE + recency over all films]
+    New --> Prefs[Genre boost, language filter, skip known films]
+    Prefs --> Enrich
+    Known -->|no| Pool[Build candidate pool]
     Pool --> Filters[Exclude watched; apply language preference when possible]
     Filters --> Score[Normalize popularity, content and genre signals]
     Score --> Map{Mapped MovieLens user?}
-    Map -->|yes| CF[Add FunkSVD and optional NeuMF scores]
+    Map -->|yes| CF[Add FunkSVD scores]
     Map -->|no| Blend[Cold-start weights]
     CF --> Blend[Availability-based weighted score]
     Blend --> Top[Rank top N and attach score components]
@@ -121,9 +127,9 @@ flowchart TD
     Enrich --> UI[JSON movie cards and featured film]
 ```
 
-`backend/app/ml_service.py` loads the sparse user-item matrix and ID maps, FunkSVD pickle, TF-IDF matrix and title map, MovieLens links, and processed catalog. NeuMF weights and encoders are optional. The load happens on first model-backed request and is cached in process memory. A failed required load returns the catalog trending path. The local root artifacts contain the 30-epoch FunkSVD and retrained NeuMF v2; separate v3 experiments under `models/v3/` are not loaded by default. The administration inventory reports current artifact availability; it does not itself retrain a model.
+`backend/app/ml_service.py` loads the TF-IDF matrix and title map, MovieLens links, processed catalog, and the [hybrid model](../data_science/10_hybrid_recommender.md). The user-item matrix, ID maps and FunkSVD are loaded only when an account linked to a MovieLens user asks. Gunicorn warms the models up in the background after a start, so `/health` answers at once and reports `loading`, `hybrid` or `fallback`. A failed required load returns the catalog trending path. PyTorch is used to train models, not to serve them. The administration inventory reports current artifact availability; it does not retrain a model.
 
-The default candidate pool size is 400. The pool aims for 35% Bayesian-ranked titles, 40% preferred-genre titles, and 25% mid-tier exploration; duplicate removal and missing sources can change those proportions. Watched movies are excluded unless the user opted to include them. Preferred language filtering keeps the original pool if it would otherwise become empty. Scores are min-max normalized per candidate pool. The active administrator configuration supplies the popularity, FunkSVD, and NeuMF weights; content and genre weights change according to which signals are available. The application also records `recommendationScore`, component scores, and a short reason on the returned movies.
+The default candidate pool size is 400. The pool aims for 35% Bayesian-ranked titles, 40% preferred-genre titles, and 25% mid-tier exploration; duplicate removal and missing sources can change those proportions. Watched movies are excluded unless the user opted to include them. Preferred language filtering keeps the original pool if it would otherwise become empty. Scores are min-max normalized per candidate pool. The active administrator configuration supplies the popularity and FunkSVD weights and the genre boost; content and genre weights change according to which signals are available. The hybrid's blend weights come from its model file. The application also records `recommendationScore`, component scores, and a short reason on the returned movies.
 
 The dashboard requests `recommended`, `favorites`, and `trending` once each. Its rotating hero selects up to seven recommended titles with artwork, then uses a trending title as a fallback. The hero is a presentation choice over the recommendation response, not a separate trained model.
 
@@ -192,7 +198,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Commit[Push to main] --> CI[GitHub Actions tests and Docker build]
+    Commit[Push to main] --> CI[GitHub Actions: tests, image builds, container start checks]
     CI -->|pass| Deploy[SSH deployment to EC2]
     Deploy --> Compose[Production Docker Compose]
     Compose --> Nginx[nginx static client and TLS]
@@ -201,6 +207,6 @@ flowchart LR
     Gunicorn --> Mounts[Read-only model and data mounts]
 ```
 
-Production uses `FLASK_ENV=production` and requires three distinct signing keys, each at least 32 characters and different from the development placeholders. Set `SECRET_KEY`, `JWT_SECRET_KEY`, and `ADMIN_JWT_SECRET_KEY` before deploying a revision with that validation. Flask limits request bodies to 64 KiB; profile and public preview inputs have additional bounds. Keep `.env` files outside version control. For variable names and API routes, see the [application configuration reference](../../ARCHITECTURE.md).
+Production uses `FLASK_ENV=production` and requires three distinct signing keys, each at least 32 characters and different from the development placeholders. Set `SECRET_KEY`, `JWT_SECRET_KEY`, and `ADMIN_JWT_SECRET_KEY` before deploying a revision with that validation. Flask limits request bodies to 64 KiB; profile and public preview inputs have additional bounds. Keep `.env` files outside version control. nginx sends HSTS, a Content-Security-Policy and framing headers (`frontend/security-headers.conf`). `deploy/renew-cert.sh` keeps the certificate renewing, `deploy/backup-db.sh` copies the database, and a scheduled workflow checks the site and certificate. For variable names and API routes, see the [application configuration reference](../../ARCHITECTURE.md).
 
 The system is sized for a small audience. Model artifacts are cached per gunicorn process, and TMDB cache entries are also process-local. SQLite and a single EC2 instance are reasonable for the present scope but do not provide distributed inference or cache coordination. The [security review](../security/security_review.md) records tested controls and remaining risks.

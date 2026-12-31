@@ -60,7 +60,9 @@ FunkSVD had the lowest rating error in this comparison, while user-mean SVD rank
 
 **Later versions.** The root `models/ncf_config.pkl` and `models/ncf_eval_metrics.pkl` identify **v2** as the local serving artifact: 16-dimensional GMF, 32-dimensional MLP, hidden layers `[64, 32]`, dropout **0.4**, batch size **2,048**, Adam learning rate **0.0005**, weight decay **0.005**, and **25** trained epochs. Its recorded qualifying-user RMSE/MAE are **0.8543 / 0.6452**. A staged **v3** artifact under `models/v3/` uses dimensions **24 / 48**, hidden layers `[96, 48]`, dropout **0.3**, batch size **2,048**, weight decay **0.001**, and **40** epochs; its metric file reports **0.7992 / 0.6021**. The v2 and v3 scripts sample validation users independently from the notebook v1, so these numbers are not a strict paired improvement estimate. Source: `scripts/retrain_neumf.py`, `scripts/retrain_neumf_v3.py`, and their saved metric/config files.
 
-**Serving.** The backend loads root-level PyTorch weights/config/encoders optionally; it does not read `models/v3/` by default. NeuMF scores require both a mapped MovieLens user and an encoded movie. If the artifact cannot load, the pipeline continues without it. A local artifact-load check succeeded, but each deployment's availability and artifact version should be checked through its files and admin inventory. See [neural model](08_neural_network.md).
+**Comparing versions.** The v1, v2 and v3 errors come from different samples of users, so they do not measure how much retraining helped.
+
+**Serving.** NeuMF is no longer served: it can only score users it was trained on. New users are ranked by the [EASE + Mult-VAE hybrid](10_hybrid_recommender.md). See [neural model](08_neural_network.md) for the NeuMF study.
 
 ## Hybrid models and live ranking
 

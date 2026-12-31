@@ -8,6 +8,7 @@ Blueprint layout:
   /movies → recommendation_routes.py (/recommendations, /similar/:id)
   /admin  → admin_routes.py   (users, ML diagnostics, model controls, audit)
 """
+from datetime import timezone
 import truststore
 
 truststore.inject_into_ssl()
@@ -61,7 +62,9 @@ def create_app(env: str = "development") -> Flask:
         token_state = db.session.get(UserTokenState, user_id)
         if token_state:
             issued_at = payload.get("authIssuedAt")
-            if issued_at is None or float(issued_at) < token_state.valid_after.timestamp():
+            # Stored as naive UTC; without the zone it would be read as local time.
+            valid_after = token_state.valid_after.replace(tzinfo=timezone.utc)
+            if issued_at is None or float(issued_at) < valid_after.timestamp():
                 return True
         return False
 
@@ -89,11 +92,13 @@ def create_app(env: str = "development") -> Flask:
     @app.route("/health")
     @limiter.exempt
     def health():
+        from .ml_service import recommender_state
         from .movie_service import movie_service
 
         return jsonify({
             "status": "ok",
             "env": env,
+            "recommender": recommender_state(),
             "integrations": {
                 "tmdb": "configured" if movie_service.tmdb_enabled else "disabled"
             },
