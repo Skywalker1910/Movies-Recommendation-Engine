@@ -1,19 +1,28 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from './LandingPage';
+import results from '../content/modelResults.json';
 
-test('prioritizes onboarding and expands linked research details', () => {
-  render(<MemoryRouter><LandingPage /></MemoryRouter>);
+beforeEach(() => render(<MemoryRouter><LandingPage /></MemoryRouter>));
 
+test('offers sign-up, preview and sign-in in that order', () => {
   expect(screen.getByRole('heading', { name: 'Find your next favorite film.' })).toBeInTheDocument();
-  expect(screen.getAllByRole('link', { name: /Create your profile/i })[0]).toHaveAttribute('href', '/register');
-  expect(screen.getByRole('link', { name: 'Try a preview' })).toHaveAttribute('href', '/preview');
+  const create = screen.getByRole('link', { name: /Create your profile/i });
+  const preview = screen.getByRole('link', { name: /Try the preview/i });
+  const signIn = screen.getByRole('link', { name: /Sign in to your account/i });
+  expect(create).toHaveAttribute('href', '/register');
+  expect(preview).toHaveAttribute('href', '/preview');
+  expect(signIn).toHaveAttribute('href', '/login');
+  expect(create.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(preview.compareDocumentPosition(signIn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
 
-  const datasetCard = screen.getByText('Ratings and movie metadata').closest('details');
-  expect(datasetCard).not.toHaveAttribute('open');
-  fireEvent.click(within(datasetCard).getByText('Ratings and movie metadata'));
-  expect(datasetCard).toHaveAttribute('open');
-  expect(within(datasetCard).getByRole('link', { name: /Explore the dataset/ }))
-    .toHaveAttribute('href', 'https://github.com/Skywalker1910/Movies-Recommendation-Engine/blob/main/documents/data_science/01_eda_movielens.md');
+test('describes the data and models, with scores taken from the results file', () => {
+  ['MovieLens ratings and film metadata', 'From a baseline to an item model',
+    'A network that works for new users'].forEach(title =>
+    expect(screen.getByRole('heading', { name: title })).toBeInTheDocument());
+  const hybrid = results.models['EASE + Mult-VAE + recency']['ndcg@10'][0];
+  expect(screen.getByText(hybrid.toFixed(3))).toBeInTheDocument();
+  expect(screen.getByText(/It is not a live A\/B test/)).toBeInTheDocument();
 });
