@@ -169,3 +169,21 @@ class ScoringTests(unittest.TestCase):
             tmdb.configured = False
             result = ml_service._recs_by_favorites([100], [], 5, preferred_languages=["ja"])
         self.assertEqual([movie["id"] for movie in result], [104])
+
+
+class LogoutTests(unittest.TestCase):
+    def test_logout_ends_the_session_and_a_new_login_works(self):
+        client = create_app("testing").test_client()
+        user = {"firstName": "A", "lastName": "B", "email": "out@example.com",
+                "password": "Password123!"}
+        first = client.post("/auth/register", json=user).json["token"]
+        header = lambda token: {"Authorization": f"Bearer {token}"}
+        self.assertEqual(client.get("/auth/me", headers=header(first)).status_code, 200)
+        self.assertEqual(client.post("/auth/logout", headers=header(first)).status_code, 200)
+        self.assertEqual(client.get("/auth/me", headers=header(first)).status_code, 403)
+        second = client.post("/auth/login", json=user).json["token"]
+        self.assertEqual(client.get("/auth/me", headers=header(second)).status_code, 200)
+
+    def test_logout_needs_a_token(self):
+        client = create_app("testing").test_client()
+        self.assertEqual(client.post("/auth/logout").status_code, 401)

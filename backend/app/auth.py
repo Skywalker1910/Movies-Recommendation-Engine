@@ -6,6 +6,7 @@ POST /auth/login     — Validates credentials + returns JWT
 GET  /auth/me        — Returns current user profile (JWT required)
 """
 import hashlib
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from .extensions import db, bcrypt
@@ -20,7 +21,7 @@ def _create_user_token(user):
     return create_access_token(
         identity=str(user.id),
         additional_claims={
-            "authIssuedAt": utc_now().timestamp(),
+            "authIssuedAt": datetime.now(timezone.utc).timestamp(),
             "authScope": "user",
         },
     )
@@ -102,6 +103,18 @@ def login():
 
     token = _create_user_token(user)
     return jsonify({"token": token, "user": user.to_dict()}), 200
+
+
+@auth_bp.route("/logout", methods=["POST"])
+@jwt_required()
+def logout():
+    """End every session this account has open: tokens issued before now stop working."""
+    from .admin_service import revoke_user_tokens
+
+    user = db.session.get(User, int(get_jwt_identity()))
+    revoke_user_tokens(user)
+    db.session.commit()
+    return jsonify({"message": "Signed out"}), 200
 
 
 @auth_bp.route("/me", methods=["GET"])
