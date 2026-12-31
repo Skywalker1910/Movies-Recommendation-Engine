@@ -1,0 +1,57 @@
+{
+  "protocol": "new user, 5 liked films, tuned on one half, reported on the other",
+  "reportUsers": 2000,
+  "models": {
+    "popular, all time": {
+      "ndcg@10": [
+        0.2297,
+        0.2194,
+        0.2396
+      ],
+      "hit@10": 0.7105
+    },
+    "popular since 2014": {
+      "ndcg@10": [
+        0.3245,
+        0.3128,
+        0.3356
+      ],
+      "hit@10": 0.808
+    },
+    "EASE + recency": {
+      "ndcg@10": [
+        0.3639,
+        0.3528,
+        0.3753
+      ],
+      "hit@10": 0.883
+    },
+    "EASE + Mult-VAE + recency": {
+      "ndcg@10": [
+        0.3726,
+        0.3615,
+        0.384
+      ],
+      "hit@10": 0.88,
+      "ndcg@10 minus EASE + recency": [
+        0.0087,
+        0.0047,
+        0.0127
+      ],
+      "weights": {
+        "multVae": 8.0,
+        "recency": 0.4
+      },
+      "epoch": 10,
+      "ndcg@10 by seed": [
+        0.3726,
+        0.3723,
+        0.3735
+      ],
+      "ndcg@10 through serving code": 0.3726
+    }
+  },
+  "modelFile": {
+    "bytes": 42466361
+  }
+}
