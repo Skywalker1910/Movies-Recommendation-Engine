@@ -6,7 +6,6 @@ import { useAdminAuth } from '../context/AdminAuthContext';
 const MODEL_FIELDS = [
   ['popularityWeight', 'Popularity weight', 0.05],
   ['funkSvdWeight', 'FunkSVD weight', 0.05],
-  ['neuMfWeight', 'NeuMF weight', 0.05],
   ['genreBoost', 'Genre boost', 0.05],
   ['candidatePoolSize', 'Candidate pool', 1],
   ['similarUserCount', 'Similar users', 1],

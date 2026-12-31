@@ -1,24 +1,21 @@
 """
-ML Recommendation Service — wraps the hybrid model from NB09.
+ML Recommendation Service: chooses a ranker and turns its output into movies.
 
 Loading strategy
 ----------------
-Artefacts are loaded lazily on first request and cached in module state.
-This avoids a 30-60 s startup cost and allows the web server to respond to
-/health probes immediately after launch.
+Artefacts are loaded on first use (gunicorn warms them up in the background, see
+gunicorn.conf.py) so /health answers immediately after a restart. The
+collaborative filtering files are large and only serve accounts linked to a
+MovieLens user, so they are loaded when such an account first asks.
 
-Fallback hierarchy
-------------------
-1. Full hybrid (FunkSVD + NeuMF + TF-IDF + popularity)  <- preferred
-2. FunkSVD + TF-IDF + popularity                         <- if NeuMF unavailable
-3. TF-IDF content + popularity                           <- if no ML models at all
-4. movie_service.get_trending()                          <- last resort
+How "recommended" is ranked
+---------------------------
+1. Account linked to a MovieLens user: FunkSVD + TF-IDF + genre + popularity
+2. At least one liked film the hybrid knows: EASE + Mult-VAE + recency (hybrid.py)
+3. Otherwise: TF-IDF content + genre + popularity
+4. Nothing loads: movie_service.get_trending()
 
-Recommendation sections
------------------------
-  section="recommended"  -> personalized blend: content + popularity + genre + CF
-  section="favorites"    -> content-based seeded by favourite movies
-  section="trending"     -> pure popularity sort (no ML)
+"favorites" is content similarity to saved films; "trending" is popularity.
 """
 import logging
 import os as _os
@@ -33,6 +30,7 @@ import pandas as pd
 import scipy.sparse as sp
 from sklearn.preprocessing import normalize
 
+from .hybrid import HybridModel
 from .movie_service import movie_service
 
 logger = logging.getLogger(__name__)
@@ -67,33 +65,37 @@ HF_REPO_ID = "Skywalker1910/movie-rec-models"
 _REQUIRED_FILES = [
     "funksvd_model.pkl", "user_item_matrix.npz",
     "user_id_map.pkl", "movie_id_map.pkl",
-    "ncf_model_weights.pt", "ncf_config.pkl",
-    "ncf_user_enc.pkl", "ncf_movie_enc.pkl",
     "tfidf_matrix.npz", "title_to_idx.pkl",
 ]
+HYBRID_FILE = "hybrid_model.npz"
+# Pickled files can run code when loaded, so take them from one reviewed commit.
+# hybrid_model.npz holds plain arrays; deploy/fetch-models.sh checks its checksum.
+HF_PICKLE_REVISION = "f30954da8b7e30c20259a809a8ba68f3f5e5eb28"
 
-def _ensure_models():
-    """Download production models from Hugging Face if not present locally."""
-    missing = [f for f in _REQUIRED_FILES if not (MODELS_DIR / f).exists()]
-    if not missing:
-        return
+def _download(fname, revision=None):
     try:
         from huggingface_hub import hf_hub_download
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
-        logger.info("Downloading %d model files from %s", len(missing), HF_REPO_ID)
-        for fname in missing:
-            logger.info("  Fetching %s ...", fname)
-            hf_hub_download(
-                repo_id=HF_REPO_ID,
-                filename=fname,
-                local_dir=str(MODELS_DIR),
-                repo_type="model",
-            )
-        logger.info("Model download complete")
+        logger.info("Fetching %s from %s", fname, HF_REPO_ID)
+        hf_hub_download(
+            repo_id=HF_REPO_ID,
+            filename=fname,
+            local_dir=str(MODELS_DIR),
+            repo_type="model",
+            revision=revision,
+        )
     except ImportError:
         logger.warning("huggingface_hub not installed; cannot auto-download models")
     except Exception as exc:
-        logger.error("Model download failed: %s", exc)
+        logger.error("Download of %s failed: %s", fname, exc)
+
+
+def _ensure_models():
+    """Download missing model files. One failure does not stop the others."""
+    for fname in [*_REQUIRED_FILES, HYBRID_FILE]:
+        if not (MODELS_DIR / fname).exists():
+            _download(fname, None if fname == HYBRID_FILE else HF_PICKLE_REVISION)
+
 
 # Resolve data dir: prefer local, fall back to project-level data/movielens
 _LOCAL_DATA   = pathlib.Path(__file__).resolve().parent.parent / "data" / "movies-dataset"
@@ -178,23 +180,6 @@ def _load_artifacts():
     try:
         logger.info("Loading ML artefacts from %s", MODELS_DIR)
 
-        # ── User-item matrix + mappings (NB06) ───────────────────────────────
-        art["user_item"]  = sp.load_npz(MODELS_DIR / "user_item_matrix.npz")
-        art["global_mean"] = float(art["user_item"].data.mean())
-
-        with open(MODELS_DIR / "user_id_map.pkl", "rb") as f:
-            _u = pickle.load(f)
-        with open(MODELS_DIR / "movie_id_map.pkl", "rb") as f:
-            _m = pickle.load(f)
-        art["user_id_map"]  = _u["user2idx"]
-        art["idx_to_user"] = {index: user for user, index in _u["user2idx"].items()}
-        art["movie_id_map"] = _m["movie2idx"]
-        art["idx_to_movie"] = _m["idx2movie"]
-
-        # ── FunkSVD (NB07) ───────────────────────────────────────────────────
-        with open(MODELS_DIR / "funksvd_model.pkl", "rb") as f:
-            art["funk"] = pickle.load(f)
-
         # ── TF-IDF (NB05) ────────────────────────────────────────────────────
         # Unit-length rows, so a dot product is the cosine similarity.
         art["tfidf"] = normalize(sp.load_npz(MODELS_DIR / "tfidf_matrix.npz"))
@@ -220,7 +205,8 @@ def _load_artifacts():
             columns=["tmdb_id", "title", "bayesian_score"],
         )
         art["master"] = master
-        art["bayesian"] = master.set_index("tmdb_id")["bayesian_score"].to_dict()
+        # A film with no votes can have no score; a NaN would poison every blend.
+        art["bayesian"] = master.set_index("tmdb_id")["bayesian_score"].fillna(0).to_dict()
 
         # ── Pre-build genre index for diversified candidate selection ─────────
         genre_index = {}
@@ -234,56 +220,18 @@ def _load_artifacts():
                 genre_index.setdefault(genre, []).append(mid)
         art["genre_index"] = genre_index
 
-        # ── NeuMF (NB08) — optional ──────────────────────────────────────────
+        # ── Hybrid (scripts/train_hybrid.py) — optional ───────────────────────
+        art["hybrid"] = None
         try:
-            import torch
-            import torch.nn as nn
-
-            with open(MODELS_DIR / "ncf_config.pkl",    "rb") as f: ncf_cfg   = pickle.load(f)
-            art["ncf_config"] = ncf_cfg
-            with open(MODELS_DIR / "ncf_user_enc.pkl",  "rb") as f: art["user_enc"]  = pickle.load(f)
-            with open(MODELS_DIR / "ncf_movie_enc.pkl", "rb") as f: art["movie_enc"] = pickle.load(f)
-
-            DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-            class _NeuMF(nn.Module):
-                def __init__(self, n_users, n_movies, gmf_dim=32, mlp_dim=64,
-                             mlp_layers=(128, 64, 32), dropout=0.2):
-                    super().__init__()
-                    self.gmf_user_emb = nn.Embedding(n_users, gmf_dim)
-                    self.gmf_item_emb = nn.Embedding(n_movies, gmf_dim)
-                    self.mlp_user_emb = nn.Embedding(n_users, mlp_dim)
-                    self.mlp_item_emb = nn.Embedding(n_movies, mlp_dim)
-                    mlp_in, layers = mlp_dim * 2, []
-                    for out in mlp_layers:
-                        layers += [nn.Linear(mlp_in, out), nn.ReLU(), nn.Dropout(dropout)]
-                        mlp_in = out
-                    self.mlp_tower = nn.Sequential(*layers)
-                    self.output = nn.Linear(gmf_dim + list(mlp_layers)[-1], 1)
-
-                def forward(self, u, i):
-                    g = self.gmf_user_emb(u) * self.gmf_item_emb(i)
-                    m = self.mlp_tower(torch.cat([
-                        self.mlp_user_emb(u), self.mlp_item_emb(i)
-                    ], 1))
-                    return 0.5 + 4.5 * torch.sigmoid(
-                        self.output(torch.cat([g, m], 1))
-                    ).squeeze(1)
-
-            ncf = _NeuMF(**ncf_cfg).to(DEVICE)
-            ncf.load_state_dict(
-                torch.load(MODELS_DIR / "ncf_model_weights.pt", map_location=DEVICE)
-            )
-            ncf.eval()
-            art["ncf"], art["ncf_device"], art["ncf_ok"] = ncf, DEVICE, True
-            logger.info("NeuMF loaded on %s", DEVICE)
-        except Exception as e:
-            art["ncf_ok"] = False
-            art["user_enc"] = art["movie_enc"] = {}
-            logger.warning("NeuMF not available: %s", e)
+            model = HybridModel.load(MODELS_DIR / HYBRID_FILE)
+            art["hybrid_films"] = _catalog_facts(model, art["movie2tmdb"])
+            art["hybrid"] = model
+            logger.info("Hybrid model ready: %d films", len(model.movie_ids))
+        except Exception as exc:
+            logger.warning("Hybrid model not available: %s", exc)
 
         _cache["art"] = art
-        logger.info("ML artefacts ready (global_mean=%.4f)", art["global_mean"])
+        logger.info("ML artefacts ready")
 
     except Exception as exc:
         logger.error("ML artefact load failed: %s", exc)
@@ -291,6 +239,60 @@ def _load_artifacts():
 
     _cache["loaded"] = True
     return _cache["art"]
+
+
+def _catalog_facts(model, movie2tmdb) -> list:
+    """For each model row: (tmdb_id, language, genres, title), or None if not shown."""
+    facts = []
+    for movie_id in model.movie_ids:
+        tmdb = movie2tmdb.get(int(movie_id))
+        movie = movie_service.get_by_id(int(tmdb), enrich=False) if tmdb else None
+        facts.append(
+            (int(tmdb), movie_service.language_of(int(tmdb)),
+             frozenset(movie.get("genres", [])), movie.get("title", ""))
+            if movie else None
+        )
+    return facts
+
+
+def _load_cf(art) -> bool:
+    """Load the collaborative filtering files, once, for linked accounts."""
+    if "funk" in art:
+        return True
+    with _load_lock:
+        if "funk" in art:
+            return True
+        try:
+            user_item = sp.load_npz(MODELS_DIR / "user_item_matrix.npz")
+            with open(MODELS_DIR / "user_id_map.pkl", "rb") as f:
+                users = pickle.load(f)
+            with open(MODELS_DIR / "movie_id_map.pkl", "rb") as f:
+                movies = pickle.load(f)
+            with open(MODELS_DIR / "funksvd_model.pkl", "rb") as f:
+                funk = pickle.load(f)
+        except Exception as exc:
+            logger.error("Collaborative filtering load failed: %s", exc)
+            return False
+        art["user_item"] = user_item
+        art["global_mean"] = float(user_item.data.mean())
+        art["user_id_map"] = users["user2idx"]
+        art["idx_to_user"] = {index: user for user, index in users["user2idx"].items()}
+        art["movie_id_map"] = movies["movie2idx"]
+        art["idx_to_movie"] = movies["idx2movie"]
+        art["funk"] = funk
+        return True
+
+
+def recommender_state() -> str:
+    """"loading" until the models are in, then "hybrid" or "fallback"."""
+    if not _cache.get("loaded"):
+        return "loading"
+    return "hybrid" if (_cache.get("art") or {}).get("hybrid") is not None else "fallback"
+
+
+def warm_up() -> None:
+    """Load everything a first request would otherwise wait for."""
+    _load()
 
 
 # ── Scoring helpers ───────────────────────────────────────────────────────────
@@ -306,7 +308,7 @@ def _minmax(scores: dict) -> dict:
 
 
 def _score_funk(user_id, mids, art) -> dict:
-    if user_id not in art["user_id_map"]:
+    if not _load_cf(art) or user_id not in art["user_id_map"]:
         return {}
     row    = art["user_id_map"][user_id]
     scores = {
@@ -314,22 +316,6 @@ def _score_funk(user_id, mids, art) -> dict:
         if m in art["movie_id_map"] else art["global_mean"]
         for m in mids
     }
-    return _minmax(scores)
-
-
-def _score_ncf(user_id, mids, art) -> dict:
-    if not art.get("ncf_ok") or user_id not in art.get("user_enc", {}):
-        return {}
-    import torch
-    u_idx = art["user_enc"][user_id]
-    known = [m for m in mids if m in art["movie_enc"]]
-    scores = {m: art["global_mean"] for m in mids if m not in art["movie_enc"]}
-    if known:
-        with torch.no_grad():
-            u_t = torch.full((len(known),), u_idx, dtype=torch.long, device=art["ncf_device"])
-            m_t = torch.tensor([art["movie_enc"][m] for m in known], dtype=torch.long, device=art["ncf_device"])
-            for m, p in zip(known, art["ncf"](u_t, m_t).cpu().tolist()):
-                scores[m] = p
     return _minmax(scores)
 
 
@@ -484,19 +470,20 @@ def get_model_status(load_artifacts: bool = False) -> dict:
         return {
             "artifactsLoaded": bool(_cache.get("loaded")),
             "artifactsAvailable": False if _cache.get("loaded") else None,
+            "hybridAvailable": False,
             "funkSvdAvailable": False,
-            "neuMfAvailable": False,
             "contentModelAvailable": False,
         }
+    model = art.get("hybrid")
     return {
         "artifactsLoaded": True,
         "artifactsAvailable": True,
-        "funkSvdAvailable": "funk" in art,
-        "neuMfAvailable": bool(art.get("ncf_ok")),
+        "hybridAvailable": model is not None,
+        "funkSvdAvailable": "funk" in art or (MODELS_DIR / "funksvd_model.pkl").exists(),
         "contentModelAvailable": "tfidf" in art,
-        "trainingUsers": len(art.get("user_id_map", {})),
-        "trainingMovies": len(art.get("movie_id_map", {})),
-        "globalMeanRating": round(float(art.get("global_mean", 0)), 4),
+        "trainingUsers": len(art.get("user_id_map", {})) or None,
+        "trainingMovies": len(model.movie_ids) if model else None,
+        "globalMeanRating": round(float(art["global_mean"]), 4) if "global_mean" in art else None,
     }
 
 
@@ -535,11 +522,9 @@ def get_model_inventory(load_artifacts: bool = False) -> dict:
             "key": "funk_svd",
             "name": "FunkSVD",
             "category": "collaborative filtering",
-            "purpose": "Personalized rating prediction",
-            "available": status["funkSvdAvailable"] if load_artifacts else (
-                MODELS_DIR / "funksvd_model.pkl"
-            ).exists(),
-            "loaded": bool(status["funkSvdAvailable"]),
+            "purpose": "Ratings for accounts linked to a MovieLens user",
+            "available": (MODELS_DIR / "funksvd_model.pkl").exists(),
+            "loaded": funk is not None,
             "configuration": {
                 "weight": config["funkSvdWeight"],
                 "factors": getattr(funk, "k", None),
@@ -555,27 +540,16 @@ def get_model_inventory(load_artifacts: bool = False) -> dict:
             ],
         },
         {
-            "key": "neumf",
-            "name": "NeuMF",
-            "category": "neural collaborative filtering",
-            "purpose": "Non-linear user-item interaction scoring",
-            "available": status["neuMfAvailable"] if load_artifacts else all(
-                (MODELS_DIR / name).exists() for name in (
-                    "ncf_model_weights.pt", "ncf_config.pkl",
-                    "ncf_user_enc.pkl", "ncf_movie_enc.pkl",
-                )
-            ),
-            "loaded": bool(status["neuMfAvailable"]),
-            "configuration": {
-                "weight": config["neuMfWeight"],
-                **(art.get("ncf_config") or {}),
-            },
-            "artifacts": [
-                artifact(MODELS_DIR / "ncf_model_weights.pt"),
-                artifact(MODELS_DIR / "ncf_config.pkl"),
-                artifact(MODELS_DIR / "ncf_user_enc.pkl"),
-                artifact(MODELS_DIR / "ncf_movie_enc.pkl"),
-            ],
+            "key": "ease_multvae",
+            "name": "EASE + Mult-VAE",
+            "category": "hybrid: linear item model and neural autoencoder",
+            "purpose": "Recommendations from the films a user has liked",
+            "available": status["hybridAvailable"] if load_artifacts else (
+                MODELS_DIR / HYBRID_FILE
+            ).exists(),
+            "loaded": bool(status["hybridAvailable"]),
+            "configuration": dict(art["hybrid"].meta) if art.get("hybrid") else {},
+            "artifacts": [artifact(MODELS_DIR / HYBRID_FILE)],
         },
         {
             "key": "tfidf",
@@ -623,9 +597,9 @@ def get_model_inventory(load_artifacts: bool = False) -> dict:
         "activeConfig": config,
         "models": models,
         "pipeline": [
-            "diversified_candidate_pool", "component_scoring",
-            "score_normalization", "weighted_blend",
-            "genre_boost", "rank_and_enrich",
+            "liked_films", "ease_and_multvae_scores",
+            "recency_and_genre_boost", "language_filter",
+            "rank_and_enrich",
         ],
     }
 
@@ -655,6 +629,15 @@ def get_user_ml_profile(movielens_user_id: int | None) -> dict:
     except (TypeError, ValueError):
         movielens_user_id = -1
     art = _cache["art"]
+    if not _load_cf(art):
+        return {
+            "mapped": False,
+            "movieLensUserId": movielens_user_id,
+            "message": "Model artifacts are unavailable",
+            "model": status,
+            "similarUsers": [],
+        }
+    status = get_model_status()
     row_index = art["user_id_map"].get(movielens_user_id)
     if row_index is None:
         return {
@@ -761,8 +744,9 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
     """
     Personalized recommendations using all available signals.
 
-    For cold-start users (no MovieLens mapping): content similarity + genre + popularity
-    For mapped users: adds FunkSVD and NeuMF collaborative signals
+    Accounts without a MovieLens link are ranked by the hybrid when it knows at
+    least one of their liked films, else by content + genre + popularity.
+    Linked accounts add FunkSVD to the latter.
     """
     art = _load()
     if art is None:
@@ -770,6 +754,18 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
 
     config = _serving_config()
     seen = set(watched_tmdb)
+
+    if not movielens_user_id and art.get("hybrid") is not None:
+        liked = art["hybrid"].rows_for(
+            art["tmdb2movie"].get(int(tmdb)) for tmdb in fav_tmdb
+        )
+        if len(liked):
+            ranked = _hybrid_ranked(
+                art, liked, set(fav_tmdb) | seen, fav_genres,
+                preferred_languages, n, float(config["genreBoost"]),
+            )
+            if ranked:
+                return ranked
 
     # Diversified candidate pool instead of pure popularity
     cands = _diversified_candidate_pool(
@@ -786,43 +782,37 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
     # Score from all available signals
     s_pop = _score_pop(cands, art)
     s_funk = _score_funk(movielens_user_id, cands, art) if movielens_user_id else {}
-    s_ncf = _score_ncf(movielens_user_id, cands, art) if movielens_user_id else {}
     s_content = _score_content(fav_tmdb, cands, art) if fav_tmdb else {}
     s_genre = _score_genre(fav_genres, cands, art) if fav_genres else {}
 
     # Adaptive weights based on available signals (NB09 switching strategy)
-    has_cf = bool(s_funk or s_ncf)
+    has_cf = bool(s_funk)
     has_content = bool(s_content)
     has_genre = bool(s_genre)
 
     if has_cf:
         w_pop = float(config["popularityWeight"]) * 0.3
         w_funk = float(config["funkSvdWeight"])
-        w_ncf = float(config["neuMfWeight"])
         w_content = 0.15 if has_content else 0.0
         w_genre = 0.10 if has_genre else 0.0
     elif has_content and has_genre:
         w_pop = 0.10
         w_funk = 0.0
-        w_ncf = 0.0
         w_content = 0.55
         w_genre = 0.35
     elif has_content:
         w_pop = 0.15
         w_funk = 0.0
-        w_ncf = 0.0
         w_content = 0.85
         w_genre = 0.0
     elif has_genre:
         w_pop = 0.30
         w_funk = 0.0
-        w_ncf = 0.0
         w_content = 0.0
         w_genre = 0.70
     else:
         w_pop = 1.0
         w_funk = 0.0
-        w_ncf = 0.0
         w_content = 0.0
         w_genre = 0.0
 
@@ -832,7 +822,6 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
         score = (
             w_pop * s_pop.get(mid, 0)
             + w_funk * s_funk.get(mid, 0)
-            + w_ncf * s_ncf.get(mid, 0)
             + w_content * s_content.get(mid, 0)
             + w_genre * s_genre.get(mid, 0)
         )
@@ -862,7 +851,6 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
         movie["scoreComponents"] = {
             "popularity": round(float(s_pop.get(mid, 0)), 4),
             "funkSvd": round(float(s_funk.get(mid, 0)), 4) if s_funk else None,
-            "neuMf": round(float(s_ncf.get(mid, 0)), 4) if s_ncf else None,
             "content": round(float(s_content.get(mid, 0)), 4) if s_content else None,
             "genre": round(float(s_genre.get(mid, 0)), 4) if s_genre else None,
             "final": round(float(final[mid]), 4),
@@ -878,6 +866,65 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
         result.append(movie)
 
     return result[:n]
+
+
+def _hybrid_ranked(art, liked, excluded, fav_genres, preferred_languages, n, genre_boost) -> list:
+    """Top films from the hybrid, skipping ones the user already knows."""
+    model, films = art["hybrid"], art["hybrid_films"]
+    total, parts = model.score(liked)
+
+    shown = np.array([f is not None and f[0] not in excluded for f in films])
+    if preferred_languages:
+        languages = set(preferred_languages)
+        in_language = shown & np.array([f is not None and f[1] in languages for f in films])
+        if in_language.any():
+            shown = in_language
+
+    genre = np.zeros(len(films), dtype=np.float32)
+    if fav_genres:
+        wanted = set(fav_genres)
+        for row in np.flatnonzero(shown):
+            have = films[row][2]
+            if have:
+                genre[row] = genre_boost * len(wanted & have) / len(wanted | have)
+    # The model's totals depend on its blend weights, so put them on a 0..1
+    # scale first: the genre boost then means the same for any model file.
+    scaled = (total - total.min()) / (total.max() - total.min() + 1e-9)
+    final = np.where(shown, scaled + genre, -np.inf)
+
+    ranked, taken = [], set()
+    # A few extra rows in case two of them are the same film.
+    for row in np.argsort(-final)[:n + 10]:
+        if len(ranked) == n or not np.isfinite(final[row]):
+            break
+        tmdb_id = films[row][0]
+        if tmdb_id not in taken:
+            taken.add(tmdb_id)
+            ranked.append((tmdb_id, int(row)))
+
+    movies_by_id = {
+        movie["id"]: movie
+        for movie in movie_service.get_by_ids([tmdb_id for tmdb_id, _ in ranked])
+    }
+    result = []
+    for tmdb_id, row in ranked:
+        movie = movies_by_id.get(tmdb_id)
+        if not movie:
+            continue
+        movie["recommendationScore"] = round(float(final[row]), 4)
+        movie["scoreComponents"] = {
+            # ease + multVae + recency is rescaled to 0..1 before genre is added.
+            **{name: round(float(values[row]), 4) for name, values in parts.items()},
+            "genre": round(float(genre[row]), 4),
+            "final": round(float(final[row]), 4),
+        }
+        source = model.because_of(liked, row)
+        movie["reason"] = (
+            f"Because you liked {films[source][3]}"
+            if source is not None and films[source] else "Popular with other viewers"
+        )
+        result.append(movie)
+    return result
 
 
 def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> list:
