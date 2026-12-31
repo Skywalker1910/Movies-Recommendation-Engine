@@ -50,6 +50,8 @@ export const authAPI = {
     register: data     => http.post('/auth/register', data),
     login:   (em, pw) => http.post('/auth/login', { email: em, password: pw }),
     me:      ()       => http.get('/auth/me'),
+    // The token is passed in because it is removed from storage right after.
+    logout:  token    => http.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }),
     resetPassword: data => http.post('/auth/reset-password', data),
 };
 
