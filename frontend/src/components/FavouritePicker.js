@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Clapperboard, X } from 'lucide-react';
 import { moviesAPI } from '../api/api';
 import { MIN_FAVOURITES, MAX_FAVOURITES } from '../content/favourites';
 import useMovieSearch from '../hooks/useMovieSearch';
 import PosterImage from './PosterImage';
+import { SearchInput } from './ui';
 
 const SUGGESTIONS = 40;
 
@@ -43,7 +44,7 @@ export default function FavouritePicker({ selected, onChange, genres = [] }) {
   const films = searched ? results : suggestions;
 
   return (
-    <div>
+    <div className="picker">
       <div className="picker-progress" role="status">
         <span>{progressText(selected.length)}</span>
         <span className="meter" aria-hidden="true">
@@ -51,18 +52,18 @@ export default function FavouritePicker({ selected, onChange, genres = [] }) {
         </span>
       </div>
       {selected.length > 0 && (
-        <div className="picker-chips">
+        <div className="picked">
           {selected.map(film => (
-            <button key={film.id} type="button" className="picker-chip" onClick={() => toggle(film)}
+            <button key={film.id} type="button" onClick={() => toggle(film)}
               aria-label={`Remove ${film.title}`}>
               {film.title} <X size={12} />
             </button>
           ))}
         </div>
       )}
-      <input className="input" placeholder="Search films…" aria-label="Search films"
+      <SearchInput label="Search films" placeholder="Search films…"
         value={query} onChange={event => setQuery(event.target.value)} />
-      <div className="picker-hint">
+      <div className="note-sm">
         {searching ? 'Searching…'
           : searched ? (results.length ? 'Search results' : 'No film found. Our catalog ends in 2017.')
             : films.length > 0 && 'Or tap some well-known films'}
@@ -75,7 +76,7 @@ export default function FavouritePicker({ selected, onChange, genres = [] }) {
               className={`picker-film ${chosen ? 'selected' : ''}`} onClick={() => toggle(film)}
               title={film.title} aria-label={film.year ? `${film.title} (${film.year})` : film.title}>
               <PosterImage src={film.poster_thumb_url || film.poster_url} alt=""
-                className="picker-poster" fallback={<span className="picker-poster">{film.title?.[0]}</span>} />
+                className="picker-poster" fallback={<span className="picker-poster card-poster-fallback"><Clapperboard size={22} strokeWidth={1.5} /></span>} />
               <span className="picker-title">{film.title}</span>
               <span className="picker-year">{film.year}</span>
               {chosen && <span className="picker-check"><Check size={14} /></span>}

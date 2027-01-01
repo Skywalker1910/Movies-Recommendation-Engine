@@ -1,49 +1,18 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, Star, X, Film } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Check, Clapperboard, SearchX, Sparkles, Star, UserPlus, X } from 'lucide-react';
 import useMovieSearch from '../hooks/useMovieSearch';
 import PosterImage from '../components/PosterImage';
 import MovieCard from '../components/MovieCard';
-import { SkeletonRow } from '../components/SkeletonCard';
+import SkeletonCard from '../components/SkeletonCard';
+import PublicHeader from '../components/PublicHeader';
+import { Chips, EmptyState, SearchInput, Steps } from '../components/ui';
+import { GENRES } from '../content/genres';
 import axios from 'axios';
 
 const BASE_URL = process.env.REACT_APP_API_URL ?? '';
 
-const GENRES = [
-  'Action', 'Adventure', 'Animation', 'Comedy', 'Crime',
-  'Documentary', 'Drama', 'Family', 'Fantasy', 'History',
-  'Horror', 'Music', 'Mystery', 'Romance', 'Science Fiction',
-  'Thriller', 'War', 'Western',
-];
-
-const STEPS = ['Pick Genres', 'Pick Movies', 'Your Recommendations'];
-
-function StepIndicator({ step }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 24 }}>
-      {STEPS.map((label, i) => (
-        <React.Fragment key={label}>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 6,
-            color: i <= step ? 'var(--red)' : 'var(--text-3)',
-            fontWeight: i === step ? 700 : 400, fontSize: 13,
-          }}>
-            <span style={{
-              width: 24, height: 24, borderRadius: '50%', display: 'inline-flex',
-              alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700,
-              background: i <= step ? 'var(--red)' : 'var(--bg-3)',
-              color: i <= step ? '#fff' : 'var(--text-3)',
-            }}>{i + 1}</span>
-            <span className="preview-step-label">{label}</span>
-          </div>
-          {i < STEPS.length - 1 && (
-            <div style={{ flex: 1, height: 1, background: i < step ? 'var(--red)' : 'var(--border)', maxWidth: 60 }} />
-          )}
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
+const STEPS = ['Pick genres', 'Pick films', 'Your recommendations'];
 
 // The preview endpoint accepts at most this many genres.
 const MAX_GENRES = 6;
@@ -90,138 +59,116 @@ export default function PreviewPage() {
   };
 
   return (
-    <div className={`preview-page page-enter ${isEmbed ? 'preview-embed' : ''}`}>
-      {!isEmbed && (
-        <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 32px' }}>
-          <Link to="/" style={{ fontSize: 22, fontWeight: 900, color: 'var(--red)', textDecoration: 'none' }}>MRE</Link>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Link to="/login" className="btn btn-outline btn-sm">Sign In</Link>
-            <Link to="/register" className="btn btn-primary btn-sm">Sign Up</Link>
-          </div>
+    <div data-theme="public">
+      {!isEmbed && <PublicHeader />}
+
+      <main className={`preview page-enter ${isEmbed ? 'preview-embed' : ''}`}>
+        <header className="preview-head">
+          <p className="eyebrow"><Sparkles size={13} /> Live preview</p>
+          <h1 className="heading">Try movie recommendations</h1>
+          <p className="note">Pick your taste, get AI-powered picks. No account needed.</p>
         </header>
-      )}
 
-      <div className="preview-container">
-        <div className="preview-header">
-          <Film size={20} style={{ color: 'var(--red)' }} />
-          <h1 style={{ fontSize: 20, fontWeight: 800 }}>Try Movie Recommendations</h1>
-          <p style={{ fontSize: 14, color: 'var(--text-2)' }}>
-            Pick your taste, get AI-powered picks. No account needed.
-          </p>
-        </div>
-
-        <StepIndicator step={step} />
+        <Steps labels={STEPS} step={step} />
 
         {/* Step 0: Genres */}
         {step === 0 && (
-          <div className="preview-step">
-            <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 12 }}>What genres do you enjoy?</h2>
-            <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 12 }}>
-              Select up to {MAX_GENRES}. <span style={{ color: 'var(--red)' }}>{genres.length}/{MAX_GENRES}</span>
-            </p>
-            <div className="genre-grid">
-              {GENRES.map(g => (
-                <button
-                  key={g} type="button"
-                  className={`genre-chip ${genres.includes(g) ? 'selected' : ''}`}
-                  onClick={() => toggleGenre(g)}
-                  disabled={genres.length >= MAX_GENRES && !genres.includes(g)}
-                >{g}</button>
-              ))}
+          <section className="panel panel-body preview-step">
+            <div>
+              <h2 className="section-title">What genres do you enjoy?</h2>
+              <p className="note">Select up to {MAX_GENRES}. <strong className="tone-accent">{genres.length}/{MAX_GENRES}</strong></p>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
-              <button className="btn btn-primary" onClick={() => setStep(1)} disabled={genres.length === 0}>
-                Next <ArrowRight size={14} />
+            <Chips label="Genres" options={GENRES} isSelected={g => genres.includes(g)} onToggle={toggleGenre}
+              isDisabled={g => genres.length >= MAX_GENRES && !genres.includes(g)} />
+            <div className="preview-nav">
+              <button type="button" className="btn btn-primary" onClick={() => setStep(1)} disabled={genres.length === 0}>
+                Next <ArrowRight size={16} />
               </button>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Step 1: Movies */}
+        {/* Step 1: Films */}
         {step === 1 && (
-          <div className="preview-step">
-            <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Name some films you love</h2>
-            <p style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 12 }}>
-              Select up to 5 movies. <span style={{ color: 'var(--red)' }}>{favMovies.length}/5</span>
-            </p>
-            <input
-              className="input" placeholder="Search movies..."
-              value={movieSearch}
-              onChange={e => setMovieSearch(e.target.value)}
-              style={{ marginBottom: 8 }}
-            />
-            {searching && <p style={{ fontSize: 12, color: 'var(--text-2)' }}>Searching...</p>}
+          <section className="panel panel-body preview-step">
+            <div>
+              <h2 className="section-title">Name some films you love</h2>
+              <p className="note">Select up to 5 films. <strong className="tone-accent">{favMovies.length}/5</strong></p>
+            </div>
             {favMovies.length > 0 && (
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {favMovies.map(m => (
-                    <button key={m.id} type="button" onClick={() => toggleMovie(m)}
-                      style={{ background: 'rgba(229,9,20,.2)', border: '1px solid var(--red)', borderRadius: 100, padding: '4px 12px', fontSize: 12, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
-                    >
-                      {m.title} <X size={12} />
-                    </button>
-                  ))}
-                </div>
+              <div className="picked">
+                {favMovies.map(m => (
+                  <button key={m.id} type="button" aria-label={`Remove ${m.title}`} onClick={() => toggleMovie(m)}>
+                    {m.title} <X size={12} />
+                  </button>
+                ))}
               </div>
             )}
-            <div className="movie-search-list">
-              {searchResults.map(movie => {
-                const selected = favMovies.some(m => m.id === movie.id);
-                return (
-                  <div key={movie.id} className={`movie-search-item ${selected ? 'selected' : ''}`} onClick={() => toggleMovie(movie)}>
-                    <PosterImage
-                      src={movie.poster_url}
-                      alt={`${movie.title} poster`}
-                      className="movie-search-thumb"
-                      fallback={<div className="movie-search-thumb" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 900, color: 'rgba(255,255,255,.2)' }}>{movie.title?.[0]}</div>}
-                    />
-                    <div className="movie-search-info">
-                      <div className="movie-search-title">{movie.title}</div>
-                      <div className="movie-search-year">
-                        {movie.year} {movie.vote_average > 0 && <><Star size={11} /> {movie.vote_average.toFixed(1)}</>}
-                      </div>
-                    </div>
-                    {selected && <span style={{ color: 'var(--red)' }}><Star size={14} fill="var(--red)" /></span>}
-                  </div>
-                );
-              })}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 20 }}>
-              <button className="btn btn-outline" onClick={() => setStep(0)}>
-                <ArrowLeft size={14} /> Back
+            <SearchInput label="Search films" placeholder="Search films…"
+              value={movieSearch} onChange={e => setMovieSearch(e.target.value)} />
+            {searching && <p className="note-sm" role="status">Searching…</p>}
+            {searchResults.length > 0 && (
+              <div className="pick-list">
+                {searchResults.map(movie => {
+                  const selected = favMovies.some(m => m.id === movie.id);
+                  return (
+                    <button key={movie.id} type="button" aria-pressed={selected} onClick={() => toggleMovie(movie)}>
+                      <PosterImage src={movie.poster_url} alt="" className="film-list-poster"
+                        fallback={<span className="film-list-poster card-poster-fallback"><Clapperboard size={15} /></span>} />
+                      <span>
+                        <strong>{movie.title}</strong>
+                        <span className="card-meta">
+                          {movie.vote_average > 0 && <span className="score"><Star size={12} fill="currentColor" /> {movie.vote_average.toFixed(1)}</span>}
+                          {movie.year && <span>{movie.year}</span>}
+                        </span>
+                      </span>
+                      {selected && <Check size={18} className="tone-accent" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="preview-nav">
+              <button type="button" className="btn btn-ghost" onClick={() => setStep(0)}>
+                <ArrowLeft size={16} /> Back
               </button>
-              <button className="btn btn-primary" onClick={fetchRecs} disabled={favMovies.length === 0}>
-                Get Recommendations <ArrowRight size={14} />
+              <button type="button" className="btn btn-primary" onClick={fetchRecs} disabled={favMovies.length === 0}>
+                Get recommendations <Sparkles size={16} />
               </button>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Step 2: Results */}
         {step === 2 && (
-          <div className="preview-step">
-            <h2 style={{ fontSize: 16, fontWeight: 700, marginBottom: 16 }}>Recommended for you</h2>
-            {recsLoading
-              ? <SkeletonRow count={6} />
-              : recs.length === 0
-                ? <p style={{ color: 'var(--text-2)' }}>No recommendations found. Try different movies.</p>
-                : <div className="preview-grid">
-                    {recs.map(m => <MovieCard key={m.id} movie={m} />)}
-                  </div>
-            }
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 24 }}>
-              <button className="btn btn-outline" onClick={() => { setStep(1); setRecs([]); }}>
-                <ArrowLeft size={14} /> Change picks
+          <section className="panel panel-body preview-step">
+            <h2 className="section-title"><Sparkles size={19} className="tone-gold" /> Recommended for you</h2>
+            {recsLoading && (
+              <div className="preview-grid" role="status" aria-label="Loading films">
+                {Array.from({ length: 12 }, (_, index) => <SkeletonCard key={index} />)}
+              </div>
+            )}
+            {!recsLoading && recs.length === 0 && (
+              <EmptyState icon={SearchX} title="No recommendations found">Try different films.</EmptyState>
+            )}
+            {!recsLoading && recs.length > 0 && (
+              <div className="preview-grid">
+                {recs.map(m => <MovieCard key={m.id} movie={m} />)}
+              </div>
+            )}
+            <div className="preview-nav">
+              <button type="button" className="btn btn-ghost" onClick={() => { setStep(1); setRecs([]); }}>
+                <ArrowLeft size={16} /> Change picks
               </button>
               {!isEmbed && (
                 <Link to="/register" className="btn btn-primary">
-                  Create account for full experience <ArrowRight size={14} />
+                  <UserPlus size={16} /> Create account for full experience
                 </Link>
               )}
             </div>
-          </div>
+          </section>
         )}
-      </div>
+      </main>
     </div>
   );
 }

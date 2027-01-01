@@ -1,38 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { MIN_FAVOURITES, MAX_FAVOURITES } from '../content/favourites';
-import Brand from '../components/Brand';
+import { GENRES } from '../content/genres';
+import AuthLayout from '../components/AuthLayout';
 import FavouritePicker from '../components/FavouritePicker';
 import LanguagePicker from '../components/LanguagePicker';
+import { CheckRow, Chips, Field, Notice, Steps } from '../components/ui';
 
-const GENRES = [
-  'Action', 'Adventure', 'Animation', 'Comedy', 'Crime',
-  'Documentary', 'Drama', 'Family', 'Fantasy', 'History',
-  'Horror', 'Music', 'Mystery', 'Romance', 'Science Fiction',
-  'Thriller', 'War', 'Western',
+const STEPS = [
+  { label: 'Account', title: 'Create your account' },
+  {
+    label: 'Genres and languages', title: 'What do you like to watch?',
+    intro: 'Pick any genres that interest you.', size: 'auth-md',
+  },
+  {
+    label: 'Favourite films', title: 'Name some films you love', size: 'auth-lg',
+    intro: `Choose ${MIN_FAVOURITES} to ${MAX_FAVOURITES}. The more you choose, the better your first recommendations.`,
+  },
+  { label: 'Preferences', title: 'Viewing preferences' },
 ];
-
-const STEPS = ['Account', 'Genres and Languages', 'Favourite Films', 'Preferences'];
 const TOTAL = STEPS.length;
-
-function StepDots({ step }) {
-  return (
-    <div>
-      <div className="reg-progress">
-        {STEPS.map((_, i) => (
-          <div
-            key={i}
-            className={`reg-step ${i < step ? 'done' : i === step ? 'active' : ''}`}
-          />
-        ))}
-      </div>
-      <div className="reg-progress-label" style={{ fontSize: 12, color: 'var(--text-2)', marginBottom: 4 }}>
-        Step {step + 1} of {TOTAL} — {STEPS[step]}
-      </div>
-    </div>
-  );
-}
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -96,140 +85,88 @@ export default function RegisterPage() {
     }
   };
 
-  return (
-    <div className="auth-bg page-enter">
-      <div className="auth-card" style={{ maxWidth: step === 2 ? 560 : 420 }}>
-        <div className="auth-logo"><Brand /></div>
-        <StepDots step={step} />
+  const setField = key => event => setAccount(current => ({ ...current, [key]: event.target.value }));
+  const last = step === TOTAL - 1;
 
-        {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
+  return (
+    <AuthLayout {...STEPS[step]} above={<Steps labels={STEPS.map(({ label }) => label)} step={step} />}
+      below={step === 0 && <>Already have an account? <Link to="/login">Sign in</Link></>}>
+      <div className="form">
+        {error && <Notice tone="error">{error}</Notice>}
 
         {/* ── Step 0: Account ── */}
         {step === 0 && (
           <>
-            <h2 className="auth-title" style={{ marginBottom: 20 }}>Create your account</h2>
-            <div className="auth-form">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div className="field">
-                  <label>First name</label>
-                  <input className="input" placeholder="Alex" value={account.firstName}
-                    onChange={e => setAccount(a => ({ ...a, firstName: e.target.value }))} />
-                </div>
-                <div className="field">
-                  <label>Last name</label>
-                  <input className="input" placeholder="Smith" value={account.lastName}
-                    onChange={e => setAccount(a => ({ ...a, lastName: e.target.value }))} />
-                </div>
-              </div>
-              <div className="field">
-                <label>Email</label>
-                <input type="email" className="input" placeholder="you@example.com"
-                  value={account.email}
-                  onChange={e => setAccount(a => ({ ...a, email: e.target.value }))} />
-              </div>
-              <div className="field">
-                <label>Password</label>
-                <input type="password" className="input" placeholder="Min. 8 characters"
-                  value={account.password}
-                  onChange={e => setAccount(a => ({ ...a, password: e.target.value }))} />
-              </div>
-              <div className="field">
-                <label>Confirm password</label>
-                <input type="password" className="input" placeholder="Repeat password"
-                  value={account.confirm}
-                  onChange={e => setAccount(a => ({ ...a, confirm: e.target.value }))}
-                  onKeyDown={e => e.key === 'Enter' && nextStep()} />
-              </div>
+            <div className="form-row">
+              <Field label="First name" placeholder="Alex" autoComplete="given-name" value={account.firstName} onChange={setField('firstName')} />
+              <Field label="Last name" placeholder="Smith" autoComplete="family-name" value={account.lastName} onChange={setField('lastName')} />
             </div>
+            <Field label="Email" type="email" placeholder="you@example.com" autoComplete="email"
+              value={account.email} onChange={setField('email')} />
+            <Field label="Password" type="password" placeholder="Min. 8 characters" autoComplete="new-password"
+              value={account.password} onChange={setField('password')} />
+            <Field label="Confirm password" type="password" placeholder="Repeat password" autoComplete="new-password"
+              value={account.confirm} onChange={setField('confirm')} onKeyDown={e => e.key === 'Enter' && nextStep()} />
           </>
         )}
 
         {/* ── Step 1: Genres ── */}
         {step === 1 && (
           <>
-            <h2 className="auth-title" style={{ marginBottom: 6 }}>What do you like to watch?</h2>
-            <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 18 }}>Pick any genres that interest you.</p>
-            <div className="genre-grid">
-              {GENRES.map(g => (
-                <button
-                  key={g} type="button" aria-pressed={genres.includes(g)}
-                  className={`genre-chip ${genres.includes(g) ? 'selected' : ''}`}
-                  onClick={() => toggleGenre(g)}
-                >{g}</button>
-              ))}
+            <Chips label="Genres" options={GENRES} isSelected={g => genres.includes(g)} onToggle={toggleGenre} />
+            <div>
+              <h2 className="section-title">In which languages?</h2>
+              <p className="note">We only recommend films made in the languages you pick here. You can change this later in your profile.</p>
             </div>
-            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '24px 0 4px' }}>In which languages?</h3>
-            <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 12 }}>
-              We only recommend films made in the languages you pick here. You can change this later in your profile.
-            </p>
             <LanguagePicker value={languages} onChange={setLanguages} />
           </>
         )}
 
-        {/* ── Step 2: Favourite Movies ── */}
-        {step === 2 && (
-          <>
-            <h2 className="auth-title" style={{ marginBottom: 6 }}>Name some films you love</h2>
-            <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 14 }}>
-              Choose {MIN_FAVOURITES} to {MAX_FAVOURITES}. The more you choose, the better your first recommendations.
-            </p>
-            <FavouritePicker selected={favMovies} onChange={setFavMovies} genres={genres} />
-          </>
-        )}
+        {/* ── Step 2: Favourite films ── */}
+        {step === 2 && <FavouritePicker selected={favMovies} onChange={setFavMovies} genres={genres} />}
 
         {/* ── Step 3: Preferences ── */}
         {step === 3 && (
           <>
-            <h2 className="auth-title" style={{ marginBottom: 20 }}>Viewing preferences</h2>
-            <div className="auth-form">
-              <div className="field">
-                <label>How often do you watch?</label>
-                <select className="input" value={prefs.watchingFrequency}
+            <Field label="How often do you watch?">
+              {id => (
+                <select id={id} className="input" value={prefs.watchingFrequency}
                   onChange={e => setPrefs(p => ({ ...p, watchingFrequency: e.target.value }))}>
                   <option value="daily">Every day</option>
                   <option value="weekly">A few times a week</option>
                   <option value="monthly">A few times a month</option>
                 </select>
-              </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', padding: '12px 16px', background: 'var(--bg-3)', borderRadius: 'var(--r)', border: '1.5px solid var(--border)' }}>
-                <input type="checkbox" checked={prefs.includeWatched}
-                  onChange={e => setPrefs(p => ({ ...p, includeWatched: e.target.checked }))} />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>Include watched films</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Re-recommend movies you have already seen</div>
-                </div>
-              </label>
-              <p style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                To improve your recommendations we store the films you choose, watch, like and rate, and
-                which recommendations you were shown and opened. Your profile page explains all of it, and you
-                can delete your likes, ratings and history there.
-              </p>
-            </div>
+              )}
+            </Field>
+            <CheckRow title="Include watched films" hint="Recommend films you have already seen again"
+              checked={prefs.includeWatched}
+              onChange={e => setPrefs(p => ({ ...p, includeWatched: e.target.checked }))} />
+            <p className="note-sm">
+              To improve your recommendations we store the films you choose, watch, like and rate, and
+              which recommendations you were shown and opened. Your profile page explains all of it, and you
+              can delete your likes, ratings and history there.
+            </p>
           </>
         )}
 
         {/* Navigation buttons */}
-        <div style={{ display: 'flex', gap: 10, marginTop: 28 }}>
+        <div className="auth-nav">
           {step > 0 && (
-            <button type="button" className="btn btn-outline" onClick={() => setStep(s => s - 1)}>
-              Back
+            <button type="button" className="btn btn-secondary btn-lg" onClick={() => setStep(s => s - 1)}>
+              <ArrowLeft size={17} /> Back
             </button>
           )}
           <button
-            type="button" className="btn btn-primary" style={{ flex: 1 }}
-            onClick={step === TOTAL - 1 ? handleSubmit : nextStep}
+            type="button" className="btn btn-primary btn-lg"
+            onClick={last ? handleSubmit : nextStep}
             disabled={loading || (step === 2 && favMovies.length < MIN_FAVOURITES)}
           >
-            {loading ? 'Creating account…' : step === TOTAL - 1 ? 'Create Account' : 'Continue'}
+            {last
+              ? <><UserPlus size={17} /> {loading ? 'Creating account…' : 'Create Account'}</>
+              : <>Continue <ArrowRight size={17} /></>}
           </button>
         </div>
-
-        {step === 0 && (
-          <p className="auth-switch">
-            Already have an account? <Link to="/login">Sign in</Link>
-          </p>
-        )}
       </div>
-    </div>
+    </AuthLayout>
   );
 }
