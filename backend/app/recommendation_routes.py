@@ -7,14 +7,19 @@ GET  /movies/recommendations?section=recommended|favorites|trending&n=20
 GET  /movies/similar/<tmdb_id>?n=10
      Public — content-based similar movies for any given film.
 """
+import logging
+
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from sqlalchemy.exc import SQLAlchemyError
 
 from .models import User
 from .ml_service import get_recommendations
-from .extensions import limiter
+from .extensions import db, limiter
 from .input_validation import object_body, string_list, movie_ids, bounded_int
+from .taste import recommend_for, record_impression
 
+logger = logging.getLogger(__name__)
 rec_bp = Blueprint("recommendations", __name__)
 
 
@@ -23,21 +28,18 @@ rec_bp = Blueprint("recommendations", __name__)
 def recommendations():
     user = User.query.get_or_404(int(get_jwt_identity()))
 
-    section = request.args.get("section", "recommended")   # recommended | favorites | trending
+    section = request.args.get("section", "recommended")
+    if section not in ("recommended", "favorites", "trending"):
+        section = "recommended"
     n = bounded_int(request.args.get("n"), 20, 1, 50)
 
-    # Exclude watched movies unless the user has opted in
-    exclude = [] if user.include_watched else user.watched_movies
-
-    recs = get_recommendations(
-        favorite_movie_tmdb_ids=user.favorite_movies,
-        favorite_genres=user.favorite_genres,
-        watched_tmdb_ids=exclude,
-        movielens_user_id=user.movielens_user_id,
-        preferred_languages=user.preferred_languages,
-        n=n,
-        section=section,
-    )
+    recs = recommend_for(user, n, section)
+    try:
+        record_impression(user, section, recs)
+    except SQLAlchemyError:
+        # A busy database must not cost anyone their recommendations.
+        db.session.rollback()
+        logger.warning("Could not record a recommendation list", exc_info=True)
     return jsonify(recs)
 
 

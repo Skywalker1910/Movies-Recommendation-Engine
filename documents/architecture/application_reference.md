@@ -106,7 +106,7 @@ TMDB requires attribution. The client includes an approved TMDB logo and the req
 | `GET` | `/auth/me` | Return the current user (JWT required) |
 | `POST` | `/auth/reset-password` | Consume a one-time reset token |
 
-A revoked token, or one for an inactive account or an account that must reset its password, is answered with HTTP 403.
+A revoked token, or one for an inactive account or an account that must reset its password, is answered with HTTP 401.
 
 ### User profile
 
@@ -119,6 +119,14 @@ These routes require a user JWT.
 | `PUT` | `/user/password` | Change the current password |
 | `POST` | `/user/watch` | Add a movie to watch history |
 | `DELETE` | `/user/watch/<movie_id>` | Remove a movie from watch history |
+| `GET`, `PUT` | `/user/feedback/<movie_id>` | Read or change a like, a rating, or "not interested" |
+| `POST` | `/user/events` | Record that a film was opened from a list |
+| `GET`, `DELETE` | `/user/taste` | Taste card and badges; erase the collected data |
+| `PUT` | `/user/surveys/settings` | Turn automatic quick rounds on or off |
+| `POST` | `/user/surveys/next` | Get a quick round if one is due or requested |
+| `POST` | `/user/surveys/<id>/start`, `/answers`, `/dismiss` | Work through a quick round |
+
+[Taste profile, badges, and quick rounds](taste_profile.md) describes these routes, their limits, and the stored data. New accounts need 5 to 20 favorite movies, and an empty language list means any language. A password change revokes earlier tokens and returns a new one; a revoked token is answered with HTTP 401.
 
 ### Movies and recommendations
 
@@ -161,6 +169,7 @@ With the production Compose stack, run `docker compose -f docker-compose.prod.ym
 | `POST` | `/admin/models/verify` | Load and verify the serving pipeline |
 | `GET` | `/admin/users` | Search and paginate users |
 | `GET`, `PATCH` | `/admin/users/<id>` | View or update controlled user attributes |
+| `DELETE` | `/admin/users/<id>` | Delete a user and everything stored about them |
 | `POST` | `/admin/users/<id>/password-reset` | Create a single-use reset link |
 | `GET` | `/admin/users/<id>/ml-profile` | Calculate MovieLens and user-similarity diagnostics |
 | `GET` | `/admin/users/<id>/recommendations` | Preview recommendations and score components |
@@ -190,7 +199,7 @@ Limits are counted per client address unless noted, and are kept in the memory o
 | Password | 8 to 128 characters at registration, change, and reset; at least 12 for administrators |
 | Name / email | 100 / 255 characters |
 | Favorite genres / preferred languages | 50 / 30 |
-| Favorite movies / watched movies | 500 / 1,000 |
+| Favorite movies / watched movies | 5 to 20 / 1,000 (older accounts with more or fewer favorites keep them) |
 | Movie batch | 100 IDs |
 | Preview | 6 genres and 5 movie IDs |
 | Results | 50 for search and user recommendations, 30 for similar and preview, 100 for trending |
@@ -230,7 +239,7 @@ See [local setup](../development/local_setup.md#test-and-build) for the test and
 
 ## Known limitations
 
-- Ranking quality is checked offline only, and only for the hybrid and the notebook models; there is no online measurement.
+- Ranking quality is checked offline only, and only for the hybrid and the notebook models; there is no online measurement yet, although the events for it are now recorded.
 - FunkSVD cannot score accounts or movies outside its training mappings, and the hybrid only ranks films with at least 20 ratings before 2015.
 - Live metadata depends on TMDB availability. The bundled snapshot and styled poster fallback provide degraded operation.
 - The Create React App dependency chain is dated and reports transitive security advisories.

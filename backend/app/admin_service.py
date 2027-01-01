@@ -13,8 +13,11 @@ from .extensions import db
 from .models import (
     AdminAccount,
     AdminActivityEvent,
+    AdminAuditEvent,
     ModelConfigVersion,
+    PasswordResetToken,
     User,
+    UserRole,
     UserSecurityState,
     UserTokenState,
     utc_now,
@@ -47,6 +50,19 @@ def revoke_user_tokens(user: User, when=None) -> None:
         state = UserTokenState(user_id=user.id)
         db.session.add(state)
     state.valid_after = when or utc_now()
+
+
+def delete_user(user: User) -> None:
+    """Delete an account with everything that belongs to it. The caller commits.
+
+    SQLite reuses the ID of a deleted user, so a leftover row would end up
+    attached to the next person who signs up.
+    """
+    for model in (UserRole, UserSecurityState, UserTokenState, PasswordResetToken):
+        model.query.filter_by(user_id=user.id).delete()
+    for model in (AdminActivityEvent, AdminAuditEvent):
+        model.query.filter_by(target_user_id=user.id).update({"target_user_id": None})
+    db.session.delete(user)  # models.py deletes the taste data along with it
 
 
 def create_admin_access_token(admin: AdminAccount) -> str:

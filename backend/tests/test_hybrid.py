@@ -10,8 +10,10 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from app import ml_service
+from app import create_app, ml_service, taste
+from app.extensions import db
 from app.hybrid import FORMAT_VERSION, HybridModel
+from app.models import User
 from app.movie_service import movie_service
 
 # Five films. Liking film 0 speaks for 1 (strongly) and 2; liking 3 speaks for 4.
@@ -136,6 +138,65 @@ class HybridRankingTests(unittest.TestCase):
         components = {film["id"]: film["scoreComponents"]["genre"] for film in result}
         self.assertEqual(components[104], 0.25)
         self.assertEqual(components[101], 0.0)
+
+    def test_likes_and_ratings_of_a_user_change_the_ranking(self):
+        """A like moves the real ranking; a low rating takes the film out of it."""
+        loaded = patch.object(ml_service, "_load", return_value=self.art)
+        loaded.start()
+        self.addCleanup(loaded.stop)
+        with create_app("testing").app_context():
+            user = User(first_name="A", last_name="B", email="h@example.com", password_hash="x")
+            user.favorite_movies, user.preferred_languages = [100], []
+            db.session.add(user)
+            db.session.commit()
+            picks = lambda: taste.recommend_for(user, 5)
+            order = lambda: [film["id"] for film in picks()]
+            self.assertEqual(order(), [101, 102, 103, 104])
+            taste.set_liked(user, 103, True)  # speaks for film 104
+            self.assertEqual(order(), [101, 104, 102])
+            self.assertEqual(picks()[1]["reason"], "Because you liked Other Seed")
+            taste.set_rating(user, 103, 1)
+            self.assertEqual(order(), [101, 102, 104])
+            taste.set_rating(user, 103, 5)
+            self.assertEqual(order(), [101, 104, 102])
+
+    def test_any_language_at_sign_up_or_in_the_profile_removes_the_filter(self):
+        loaded = patch.object(ml_service, "_load", return_value=self.art)
+        loaded.start()
+        self.addCleanup(loaded.stop)
+        app = create_app("testing")
+        client = app.test_client()
+
+        def sign_up(email, **choice):
+            films = patch("app.auth.check_favorites", return_value=None)
+            with films:
+                response = client.post("/auth/register", json={
+                    "firstName": "A", "lastName": "B", "email": email,
+                    "password": "Password123!", "favoriteMovies": [100], **choice})
+            self.assertEqual(response.status_code, 201, response.json)
+            return {"Authorization": f"Bearer {response.json['token']}"}
+
+        def profile(me):
+            return client.get("/user/profile", headers=me).json["preferredLanguages"]
+
+        def films(me):
+            result = client.get("/movies/recommendations?section=recommended", headers=me).json
+            return {film["id"] for film in result}
+
+        with app.app_context():
+            anywhere = sign_up("any@example.com", preferredLanguages=[])
+            self.assertEqual(profile(anywhere), [])
+            self.assertEqual(films(anywhere), {101, 102, 103, 104})
+
+            english = sign_up("en@example.com", preferredLanguages=["en"])
+            self.assertEqual(films(english), {101, 103})
+            response = client.put("/user/profile", headers=english, json={"preferredLanguages": []})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(profile(english), [])
+            self.assertEqual(films(english), {101, 102, 103, 104})
+
+            # Older clients that send no choice still get the stored default.
+            self.assertEqual(profile(sign_up("old@example.com")), ["en"])
 
     def test_linked_accounts_and_unknown_films_do_not_use_the_hybrid(self):
         with patch.object(ml_service, "_hybrid_ranked") as hybrid, \

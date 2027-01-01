@@ -10,14 +10,15 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
 from .extensions import db, bcrypt
-from .models import PasswordResetToken, User, utc_now
+from .models import PasswordResetToken, User, delete_taste_data, utc_now
 from .input_validation import object_body, text_value, string_list, movie_ids
 from .limits import login_limits, signup_limit, reset_limit
+from .taste import check_favorites
 
 auth_bp = Blueprint("auth", __name__)
 
 
-def _create_user_token(user):
+def create_user_token(user):
     return create_access_token(
         identity=str(user.id),
         additional_claims={
@@ -40,6 +41,7 @@ def register():
             raise ValueError("A valid email and an 8 to 128 character password are required")
         favorite_genres = string_list(data.get("favoriteGenres", []), "favoriteGenres")
         favorite_movies = movie_ids(data.get("favoriteMovies", []), "favoriteMovies")
+        check_favorites(favorite_movies)
         preferred_languages = string_list(data.get("preferredLanguages", ["en"]), "preferredLanguages", 30, 8)
         include_watched = data.get("includeWatched", False)
         if not isinstance(include_watched, bool):
@@ -66,9 +68,12 @@ def register():
     user.preferred_languages = preferred_languages
 
     db.session.add(user)
+    db.session.flush()
+    # In case an earlier account with this ID was removed straight from the database.
+    delete_taste_data(user.id)
     db.session.commit()
 
-    token = _create_user_token(user)
+    token = create_user_token(user)
     return jsonify({"token": token, "user": user.to_dict()}), 201
 
 
@@ -101,7 +106,7 @@ def login():
         if security.password_reset_required:
             return jsonify({"error": "A password reset is required for this account"}), 403
 
-    token = _create_user_token(user)
+    token = create_user_token(user)
     return jsonify({"token": token, "user": user.to_dict()}), 200
 
 

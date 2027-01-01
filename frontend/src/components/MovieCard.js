@@ -18,7 +18,8 @@ function getFallbackGradient(movie) {
   return `linear-gradient(160deg, hsl(${hue},${sat}%,18%) 0%, hsl(${hue + 30},${sat - 10}%,10%) 100%)`;
 }
 
-export default function MovieCard({ movie }) {
+/** `surface` and `position` name the list this card is in; the film page passes them on. */
+export default function MovieCard({ movie, surface, position }) {
   const navigate = useNavigate();
 
   if (!movie) return null;
@@ -26,7 +27,9 @@ export default function MovieCard({ movie }) {
   const initial = (movie.title || '?')[0].toUpperCase();
 
   return (
-    <div className="card" onClick={() => navigate(`/movie/${movie.id}`)}>
+    <div className="card" onClick={() => navigate(
+      `/movie/${movie.id}`, surface ? { state: { surface, position } } : undefined,
+    )}>
       <PosterImage
         src={movie.poster_thumb_url || movie.poster_url}
         alt={`${movie.title} poster`}

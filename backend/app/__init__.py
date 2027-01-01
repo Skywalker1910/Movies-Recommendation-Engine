@@ -4,6 +4,7 @@ Application factory — creates a fully configured Flask instance.
 Blueprint layout:
   /auth   → auth.py         (register, login, /me)
   /user   → user_routes.py  (profile CRUD, watch history)
+  /user   → taste_routes.py (likes, ratings, taste profile, badges, quick rounds)
   /movies → movie_routes.py (search, details, trending, batch)
   /movies → recommendation_routes.py (/recommendations, /similar/:id)
   /admin  → admin_routes.py   (users, ML diagnostics, model controls, audit)
@@ -59,9 +60,14 @@ def create_app(env: str = "development") -> Flask:
         security = get_security_state(user)
         if security and (not security.is_active or security.password_reset_required):
             return True
+        issued_at = payload.get("authIssuedAt")
+        # SQLite can give a deleted user's ID to the next sign-up: a token from
+        # before this account existed belongs to somebody else.
+        if (issued_at is not None and user.created_at
+                and float(issued_at) < user.created_at.replace(tzinfo=timezone.utc).timestamp()):
+            return True
         token_state = db.session.get(UserTokenState, user_id)
         if token_state:
-            issued_at = payload.get("authIssuedAt")
             # Stored as naive UTC; without the zone it would be read as local time.
             valid_after = token_state.valid_after.replace(tzinfo=timezone.utc)
             if issued_at is None or float(issued_at) < valid_after.timestamp():
@@ -70,17 +76,21 @@ def create_app(env: str = "development") -> Flask:
 
     @jwt.revoked_token_loader
     def revoked_token(_header, _payload):
-        return jsonify({"error": "This session is no longer valid"}), 403
+        # 401, like an expired token: the web client answers it by signing out.
+        return jsonify({"error": "This session is no longer valid"}), 401
 
     # Register blueprints
     from .auth import auth_bp
     from .user_routes import user_bp
+    from .taste_routes import taste_bp
     from .movie_routes import movie_bp
     from .recommendation_routes import rec_bp
     from .admin_routes import admin_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(user_bp, url_prefix="/user")
+    # Same prefix on purpose: nginx already forwards /user/.
+    app.register_blueprint(taste_bp, url_prefix="/user")
     app.register_blueprint(movie_bp, url_prefix="/movies")
     app.register_blueprint(rec_bp, url_prefix="/movies")
     app.register_blueprint(admin_bp, url_prefix="/admin")

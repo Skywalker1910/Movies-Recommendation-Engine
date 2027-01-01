@@ -766,7 +766,7 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
         return movie_service.get_trending(limit=n)
 
     config = _serving_config()
-    seen = set(watched_tmdb)
+    seen = set(watched_tmdb) | set(fav_tmdb)
 
     if not movielens_user_id and art.get("hybrid") is not None:
         liked = art["hybrid"].rows_for(
@@ -774,7 +774,7 @@ def _personalized_blend(fav_tmdb, fav_genres, watched_tmdb, n, movielens_user_id
         )
         if len(liked):
             ranked = _hybrid_ranked(
-                art, liked, set(fav_tmdb) | seen, fav_genres,
+                art, liked, seen, fav_genres,
                 preferred_languages, n, float(config["genreBoost"]),
             )
             if ranked:
@@ -940,6 +940,33 @@ def _hybrid_ranked(art, liked, excluded, fav_genres, preferred_languages, n, gen
     return result
 
 
+def rank_catalog(liked_tmdb_ids) -> list:
+    """Every film as (tmdb_id, score), best match for these liked films first.
+
+    No metadata is fetched: surveys use this to choose among thousands of films.
+    Without a model or a known liked film the order is overall popularity.
+    """
+    art = _load()
+    if art is None:
+        return []
+    model = art.get("hybrid")
+    liked = model.rows_for(
+        art["tmdb2movie"].get(int(tmdb)) for tmdb in liked_tmdb_ids
+    ) if model else []
+    if len(liked):
+        total, _ = model.score(liked)
+        films = art["hybrid_films"]
+        ranked = ((films[row], float(total[row])) for row in np.argsort(-total))
+        pairs = [(film[0], score) for film, score in ranked if film is not None]
+    else:
+        pairs = sorted(art["bayesian"].items(), key=lambda pair: -pair[1])
+    # Two model rows can be the same film; the better one comes first.
+    unique = {}
+    for tmdb_id, score in pairs:
+        unique.setdefault(int(tmdb_id), score)
+    return list(unique.items())
+
+
 def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> list:
     """Content-based recommendations seeded by the user's favourite movies."""
     from sklearn.metrics.pairwise import cosine_similarity as cos_sim
@@ -950,7 +977,8 @@ def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> l
 
     lang_set = set(preferred_languages) if preferred_languages else None
     seen  = set(watched_tmdb)
-    seeds = [t for t in fav_tmdb if t not in seen][:5]
+    # A favourite still says what someone likes after they mark it as watched.
+    seeds = fav_tmdb[:5]
     if not seeds:
         return []
 

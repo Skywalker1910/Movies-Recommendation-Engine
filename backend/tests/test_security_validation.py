@@ -29,6 +29,7 @@ class InputValidationTests(unittest.TestCase):
         response = self.client.post("/auth/register", json={
             "firstName": "Test", "lastName": "User",
             "email": "security@example.com", "password": "Password123!",
+            "favoriteMovies": [862, 603, 155, 550, 13],
         })
         self.assertEqual(response.status_code, 201)
         self.headers = {"Authorization": f"Bearer {response.json['token']}"}
@@ -40,7 +41,7 @@ class InputValidationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         profile = self.client.get("/user/profile", headers=self.headers).json
         self.assertEqual(profile["firstName"], "Test")
-        self.assertEqual(profile["favoriteMovies"], [])
+        self.assertEqual(profile["favoriteMovies"], [862, 603, 155, 550, 13])
 
     def test_public_endpoints_reject_bad_payloads(self):
         self.assertEqual(self.client.post("/movies/batch", json={"ids": "550"}).status_code, 400)

@@ -13,6 +13,7 @@ The project documentation is grouped by purpose. Start with the [main README](..
 
 - [System architecture](architecture/system_architecture.md): data flow, inference, authentication, admin, metadata, deployment, and operations.
 - [Application reference](architecture/application_reference.md): configuration, API routes, and operational behavior.
+- [Taste profile, badges, and quick rounds](architecture/taste_profile.md): onboarding limits, likes and ratings, the taste card, badges, in-app surveys, and the data they store.
 - [Interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine): repository component view.
 
 ## Development

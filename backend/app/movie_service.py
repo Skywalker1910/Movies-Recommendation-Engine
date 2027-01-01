@@ -7,6 +7,7 @@ import threading
 
 import pandas as pd
 
+from .franchises import FranchiseIndex
 from .tmdb_client import TMDBClient, TMDB_IMAGE_URL
 
 
@@ -52,6 +53,7 @@ class MovieService:
 
     _instance = None
     _load_lock = threading.Lock()
+    franchises = FranchiseIndex()  # empty until the catalog is loaded
 
     def __new__(cls):
         if cls._instance is None:
@@ -85,6 +87,7 @@ class MovieService:
         try:
             self._load_movies()
             self._load_credits()
+            self._load_franchises()
             self._ready = True
             logger.info("MovieService ready: %d movies loaded", len(self.df))
         except Exception as exc:
@@ -166,6 +169,13 @@ class MovieService:
                     "cast": cast,
                     "director": director,
                 }
+
+    def _load_franchises(self):
+        # Only badges and surveys use these, so the catalog works without them.
+        try:
+            self.franchises = FranchiseIndex.from_csv(DATA_DIR / "movies_metadata.csv")
+        except Exception as exc:
+            logger.error("Franchise groups not available: %s", exc)
 
     def _to_dict(self, row: dict, live: dict | None = None) -> dict:
         tmdb_id = int(row["id"])
@@ -276,6 +286,52 @@ class MovieService:
             self._title_ids = dict(zip(unique["title"], unique["id"].astype(int)))
             self._title_ids_source = self.df
         return self._title_ids
+
+    @property
+    def has_catalog(self) -> bool:
+        """False before loading, and when the data files are missing."""
+        return self._ready and bool(self._by_id)
+
+    def unknown_ids(self, tmdb_ids) -> list:
+        """The IDs that are not catalog films. Empty while there is no catalog to ask."""
+        if not self.has_catalog:
+            return []
+        return [tmdb_id for tmdb_id in tmdb_ids if tmdb_id not in self._by_id]
+
+    def row(self, tmdb_id: int) -> dict:
+        """The raw catalog row, for filtering many films quickly. Empty if unknown."""
+        self._load()
+        return self._by_id.get(tmdb_id, {})
+
+    def local_films(self, tmdb_ids) -> list:
+        """Catalog records without a TMDB request, in the given order."""
+        self._load()
+        return self.get_by_ids([i for i in tmdb_ids if i in self._by_id], enrich=False)
+
+    def genre_shares(self) -> dict:
+        """How common each genre is among films people have heard of (100+ votes)."""
+        self._load()
+        if getattr(self, "_genre_shares_source", None) is not self.df:
+            shares = {}
+            if not self.df.empty:
+                known = self.df[self.df["vote_count"] >= 100]["genres_list"]
+                shares = (known.explode().value_counts() / max(len(known), 1)).to_dict()
+            self._genre_shares = shares
+            self._genre_shares_source = self.df
+        return self._genre_shares
+
+    def films_of(self, people: dict) -> dict:
+        """The film IDs for each {name: "directed" or "acted"}, counting leading parts only."""
+        self._load()
+        found = {person: [] for person in people}
+        for tmdb_id, credits in self._credits.items():
+            director = credits.get("director")
+            if people.get(director) == "directed":
+                found[director].append(tmdb_id)
+            for name in set(credits.get("cast", [])):
+                if people.get(name) == "acted":
+                    found[name].append(tmdb_id)
+        return found
 
     def search(self, query: str, limit: int = 10) -> list:
         self._load()

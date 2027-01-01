@@ -3,16 +3,19 @@ User profile routes.
 
 GET  /user/profile           — Get current user data
 PUT  /user/profile           — Update name, genres, movies, preferences
-PUT  /user/password          — Change password (requires current password)
+PUT  /user/password          — Change password (requires current password); returns a new JWT
 POST /user/watch             — Add movie to watched list
 DELETE /user/watch/<tmdb_id> — Remove movie from watched list
 """
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from .auth import create_user_token
 from .extensions import db, bcrypt
 from .limits import password_change_limit
 from .models import User
 from .input_validation import object_body, text_value, string_list, movie_ids, movie_id as valid_movie_id
+from .taste import check_favorites, set_watched
+from .taste_routes import feedback_limit, placement, save_and_reward
 
 user_bp = Blueprint("user", __name__)
 
@@ -40,7 +43,9 @@ def update_profile():
         if "favoriteGenres" in data:
             user.favorite_genres = string_list(data["favoriteGenres"], "favoriteGenres")
         if "favoriteMovies" in data:
-            user.favorite_movies = movie_ids(data["favoriteMovies"], "favoriteMovies")
+            favorites = movie_ids(data["favoriteMovies"], "favoriteMovies")
+            check_favorites(favorites, user.favorite_movies)
+            user.favorite_movies = favorites
         if "preferredLanguages" in data:
             user.preferred_languages = string_list(data["preferredLanguages"], "preferredLanguages", 30, 8)
         if "preferences" in data:
@@ -88,37 +93,34 @@ def change_password():
     security.password_reset_required = False
     revoke_user_tokens(user)
     db.session.commit()
-    return jsonify({"message": "Password updated successfully"})
+    # Every session ends, including this one, so hand this device a new token.
+    return jsonify({
+        "message": "Password updated successfully",
+        "token": create_user_token(user),
+    })
 
 
 @user_bp.route("/watch", methods=["POST"])
+@feedback_limit
 @jwt_required()
 def mark_watched():
     user = _current_user()
     try:
         data = object_body(request.get_json(silent=True))
         movie_id = valid_movie_id(data.get("movieId"))
+        set_watched(user, movie_id, True, **placement(data))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
-
-    watched = user.watched_movies
-    if movie_id not in watched:
-        if len(watched) >= 1000:
-            return jsonify({"error": "Watched movie limit reached"}), 400
-        watched.append(movie_id)
-        user.watched_movies = watched
-        db.session.commit()
-
-    return jsonify({"watchedMovies": user.watched_movies})
+    new_badges = save_and_reward(user)
+    return jsonify({"watchedMovies": user.watched_movies, "newBadges": new_badges})
 
 
 @user_bp.route("/watch/<int:movie_id>", methods=["DELETE"])
+@feedback_limit
 @jwt_required()
 def remove_watched(movie_id):
+    """Take a film off the watched list. Its rating goes too."""
     user = _current_user()
-    watched = user.watched_movies
-    if movie_id in watched:
-        watched.remove(movie_id)
-        user.watched_movies = watched
-        db.session.commit()
+    set_watched(user, movie_id, False)
+    save_and_reward(user)
     return jsonify({"watchedMovies": user.watched_movies})

@@ -42,8 +42,8 @@ The notebooks and `scripts/train_hybrid.py` produce offline model artifacts. In 
 | TF-IDF and cosine similarity | Similar films and favorite-film cold start | Precision@10 **0.6990** using genre overlap as a proxy |
 | User- and item-based CF | Offline memory-based baselines | RMSE **0.9653** and **0.9647** |
 | User-mean TruncatedSVD | Offline latent-factor baseline | RMSE **0.9582**; NDCG@10 **0.1123** |
-| FunkSVD | Rating predictor used for mapped MovieLens users | RMSE **0.7600** |
-| NeuMF | Neural collaborative filtering study, not served | Local v2 RMSE **0.8543**; notebook v1 **1.0725** |
+| FunkSVD | Rating predictor used for mapped MovieLens users | RMSE **0.7600** (200 sampled users) |
+| NeuMF | Neural collaborative filtering study, not served | Local v2 RMSE **0.8543**; notebook v1 **1.0725** (different user samples, so not comparable) |
 | EASE + Mult-VAE + recency | Served to new users | NDCG@10 **0.373** for users giving 5 liked films (popular since 2014: 0.325); [details](documents/data_science/10_hybrid_recommender.md) |
 
 These are **not one common benchmark**. Content precision uses genre overlap; rating experiments sample users with substantial histories, with later retraining scripts using their own sampled evaluation sets; the notebook hybrid uses a separate 5,000-pair validation sample. The Ridge meta-learner was evaluated on its training sample and is **not** served. See the [model guide](documents/data_science/models.md) for data splits, formulas, model versions, settings, evaluation protocols, and links to each experiment.
@@ -53,6 +53,9 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 - The landing page explains the data and models, and a preview gives recommendations without an account.
 - Onboarding records favorite genres and films to support new accounts.
 - The dashboard shows personalized picks, favorites-based discovery, trending titles, and a rotating featured film.
+- Signed-in users can like, rate, or reject films, and their recommendations follow.
+- New accounts choose 5 to 20 favorite films and the film languages they want, or any language.
+- A taste card describes each user's viewing in plain counts, with badges for series, studios, and habits. Quick rounds of five questions ask about more films, at most about once a day and with an opt-out. [Details](documents/architecture/taste_profile.md).
 - Profiles manage preferences and watched films; large lists display in pages.
 - Movie details and posters use cached TMDB enrichment with local metadata fallbacks.
 - An isolated `/admin` portal provides account controls, model inventory, configuration versions, TMDB checks, and audit records.

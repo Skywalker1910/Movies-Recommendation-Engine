@@ -29,12 +29,15 @@ def string_list(value, field, limit=50, item_limit=50):
     return result
 
 
+MAX_MOVIE_ID = 2**31 - 1  # what an integer column holds
+
+
 def movie_ids(value, field, limit=500):
     if not isinstance(value, list) or len(value) > limit:
         raise ValueError(f"{field} must be a list of at most {limit} movie IDs")
     result = []
     for item in value:
-        if isinstance(item, bool) or not isinstance(item, int) or item <= 0:
+        if isinstance(item, bool) or not isinstance(item, int) or not 0 < item <= MAX_MOVIE_ID:
             raise ValueError(f"{field} must contain positive integer movie IDs")
         if item not in result:
             result.append(item)
@@ -42,8 +45,23 @@ def movie_ids(value, field, limit=500):
 
 
 def movie_id(value):
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 < value <= MAX_MOVIE_ID:
         raise ValueError("movieId must be a positive integer")
+    return value
+
+
+def flag(value, field):
+    if not isinstance(value, bool):
+        raise ValueError(f"{field} must be true or false")
+    return value
+
+
+def stars(value):
+    """A rating of 1 to 5 stars, or None for no rating."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
+        raise ValueError("rating must be a whole number from 1 to 5")
     return value
 
 

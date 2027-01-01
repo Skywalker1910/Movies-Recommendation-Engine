@@ -15,6 +15,7 @@ from .admin_service import (
     DEFAULT_MODEL_CONFIG,
     admin_required,
     create_admin_access_token,
+    delete_user,
     ensure_default_model_config,
     get_active_model_config,
     get_security_state,
@@ -412,6 +413,19 @@ def update_user(user_id):
     return jsonify(_serialize_user(user))
 
 
+@admin_bp.route("/users/<int:user_id>", methods=["DELETE"])
+@admin_required
+def remove_user(user_id):
+    user = db.session.get(User, user_id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+    delete_user(user)
+    # No target_user_id: the ID may later belong to somebody else.
+    record_audit(g.admin_account.id, "user.deleted", details={"userId": user_id})
+    db.session.commit()
+    return jsonify({"message": "User and all their data deleted"})
+
+
 @admin_bp.route("/users/<int:user_id>/password-reset", methods=["POST"])
 @admin_required
 def create_password_reset(user_id):
@@ -471,17 +485,10 @@ def user_recommendations(user_id):
     user = db.session.get(User, user_id)
     if not user:
         return jsonify({"error": "User not found"}), 404
-    from .ml_service import get_recommendations
+    from .taste import recommend_for
 
     limit = _bounded_int(request.args.get("n"), 10, 1, 30)
-    excluded = [] if user.include_watched else user.watched_movies
-    return jsonify(get_recommendations(
-        favorite_movie_tmdb_ids=user.favorite_movies,
-        favorite_genres=user.favorite_genres,
-        watched_tmdb_ids=excluded,
-        movielens_user_id=user.movielens_user_id,
-        n=limit,
-    ))
+    return jsonify(recommend_for(user, limit))
 
 
 def _validated_model_config(payload):

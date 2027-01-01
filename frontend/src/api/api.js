@@ -12,16 +12,19 @@ http.interceptors.request.use(config => {
   return config;
 });
 
-// ── Response interceptor: clear token on 401 ─────────────────────────────
+// ── Response interceptor: end the session on 401 ──────────────────────────
+// Expired and revoked tokens both answer 401. AuthContext listens for the event.
 http.interceptors.response.use(
   res => res,
   err => {
-    if (err.response?.status === 401) {
-      const isAuthCall = err.config?.url?.includes('/auth/');
-      if (!isAuthCall) {
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-      }
+    const aboutSession = !/\/auth\/(login|logout)$/.test(err.config?.url ?? '');
+    const current = localStorage.getItem('token');
+    // A slow request may still carry the token from before a password change;
+    // its refusal says nothing about the token stored since.
+    const sentCurrent = err.config?.headers?.Authorization === `Bearer ${current}`;
+    if (err.response?.status === 401 && aboutSession && current && sentCurrent) {
+      localStorage.removeItem('token');
+      window.dispatchEvent(new Event('session-ended'));
     }
     return Promise.reject(err);
   }
@@ -71,8 +74,23 @@ export const userAPI = {
   getProfile:     ()      => http.get('/user/profile'),
   updateProfile:  data    => http.put('/user/profile', data),
   changePassword: data    => http.put('/user/password', data),
-  markWatched:    movieId => http.post('/user/watch',        { movieId }),
+  markWatched:    (movieId, where) => http.post('/user/watch', { movieId, ...where }),
   removeWatched:  movieId => http.delete(`/user/watch/${movieId}`),
+};
+
+// ── Taste: likes, ratings, badges and quick rounds ────────────────────────
+// `where` is { surface, position }: the list a film was opened from, if any.
+export const tasteAPI = {
+  profile:       ()      => http.get('/user/taste'),
+  erase:         ()      => http.delete('/user/taste'),
+  feedback:      movieId => http.get(`/user/feedback/${movieId}`),
+  setFeedback:   (movieId, change) => http.put(`/user/feedback/${movieId}`, change),
+  opened:        (movieId, where)  => http.post('/user/events', { action: 'opened', movieId, ...where }),
+  setSurveys:    enabled   => http.put('/user/surveys/settings', { enabled }),
+  nextSurvey:    requested => http.post('/user/surveys/next', { requested }),
+  startSurvey:   id        => http.post(`/user/surveys/${id}/start`),
+  answerSurvey:  (id, answer) => http.post(`/user/surveys/${id}/answers`, answer),
+  dismissSurvey: id        => http.post(`/user/surveys/${id}/dismiss`),
 };
 
 export const adminAPI = {
