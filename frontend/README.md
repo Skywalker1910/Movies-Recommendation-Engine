@@ -6,10 +6,12 @@ This package contains the React client. It calls the Flask API through Axios. Co
 
 | Route | Access | Purpose |
 |---|---|---|
-| `/` | Public | Project landing page |
+| `/` | Public | Landing page: how the recommender works, the data and models, and offline results |
 | `/login` | Public | Account login |
 | `/register` | Public | Registration and preference collection |
-| `/preview` | Public | Recommendation preview from selected films and genres |
+| `/preview` | Public | Recommendation preview from up to 6 genres and 5 films; `?embed=true` hides the header |
+| `/reset-password` | Public | Set a new password from a reset link |
+| `/admin/setup` | Public | Set an administrator password from a setup token |
 | `/dashboard` | Authenticated | Recommendation sections and featured movie |
 | `/movie/:id` | Authenticated | Movie metadata and similar titles |
 | `/profile` | Authenticated | User settings and watch history |
@@ -17,7 +19,9 @@ This package contains the React client. It calls the Flask API through Axios. Co
 
 ## Local setup
 
-Use the [repository setup guide](../documents/development/local_setup.md) for installation, development servers, and tests. In production the API is proxied on the same origin; `REACT_APP_API_URL` can override the Axios base URL for another deployment.
+Use the [repository setup guide](../documents/development/local_setup.md) for installation, development servers, and tests. In production the API is proxied on the same origin, so the Axios base URL is empty. The development server has no proxy: set `REACT_APP_API_URL=http://localhost:5000` before `npm start`.
+
+Signing out removes the stored token and asks the API to revoke it. The landing page reads its scores from `src/content/modelResults.json`, which `scripts/train_hybrid.py` writes.
 
 ## Scripts
 
@@ -33,4 +37,4 @@ Poster URLs are remote and may be missing or stale. `PosterImage` centralizes im
 
 ## Current tests
 
-The component suite covers poster fallback, the landing and dashboard pages, administrator interactions, and stale search-response handling. Broader accessibility and end-to-end browser coverage remain future work.
+The component suite covers poster fallback, TMDB attribution, the landing, preview, and dashboard pages, administrator interactions, and stale search-response handling. Broader accessibility and end-to-end browser coverage remain future work.
