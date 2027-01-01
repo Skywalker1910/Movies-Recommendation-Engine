@@ -98,6 +98,14 @@ TMDB requires attribution. The client includes an approved TMDB logo and the req
 | `PUT` | `/user/password` | Change the current password |
 | `POST` | `/user/watch` | Add a movie to watch history |
 | `DELETE` | `/user/watch/<movie_id>` | Remove a movie from watch history |
+| `GET`, `PUT` | `/user/feedback/<movie_id>` | Read or change a like, a rating, or "not interested" |
+| `POST` | `/user/events` | Record that a film was opened from a list |
+| `GET`, `DELETE` | `/user/taste` | Taste card and badges; erase the collected data |
+| `PUT` | `/user/surveys/settings` | Turn automatic quick rounds on or off |
+| `POST` | `/user/surveys/next` | Get a quick round if one is due or requested |
+| `POST` | `/user/surveys/<id>/start`, `/answers`, `/dismiss` | Work through a quick round |
+
+[Taste profile, badges, and quick rounds](taste_profile.md) describes these routes, their limits, and the stored data. New accounts need 5 to 20 favorite movies, and an empty language list means any language. A password change revokes earlier tokens and returns a new one; a revoked token is answered with HTTP 401.
 
 ### Movies and recommendations
 
@@ -135,6 +143,7 @@ python -m flask --app run:application create-admin
 | `POST` | `/admin/models/verify` | Load and verify the serving pipeline |
 | `GET` | `/admin/users` | Search and paginate users |
 | `GET`, `PATCH` | `/admin/users/<id>` | View or update controlled user attributes |
+| `DELETE` | `/admin/users/<id>` | Delete a user and everything stored about them |
 | `POST` | `/admin/users/<id>/password-reset` | Create a single-use reset link |
 | `GET` | `/admin/users/<id>/ml-profile` | Calculate MovieLens and user-similarity diagnostics |
 | `GET` | `/admin/users/<id>/recommendations` | Preview recommendations and score components |
