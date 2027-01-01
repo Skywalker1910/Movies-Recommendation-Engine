@@ -16,7 +16,7 @@ score = EASE + w_vae * Mult-VAE + w_recent * recent popularity
 |---|---|---|
 | EASE | A linear item-to-item model with a closed-form solution | Which films are liked together |
 | Mult-VAE | A variational autoencoder with a multinomial likelihood (600 hidden, 200 latent units) | A taste profile from any set of liked films |
-| Recency | `log(1 + ratings since 2014)` | What people watch now |
+| Recency | `log(1 + training ratings since 2014)` | What people watched most recently in the training data, which ends in 2014 |
 
 Each part is scaled to 0..1 before the weighted sum. Neither model uses a user ID. A chosen genre adds a boost on top (`genreBoost`, set by the administrator), and a language choice filters all films before the top N is taken.
 
@@ -43,8 +43,8 @@ New-user protocol: users from the validation and test splits who never appear in
 - The hit rate did not improve over EASE alone; the gain is in ordering.
 - The test split had already been looked at in earlier experiments, and the neural weight was tuned at the top of its search range.
 - The genre boost and language filter are not part of this evaluation.
-- Films with fewer than 20 training ratings, and films newer than the data (August 2017), can never be recommended by it. Favorite-film text similarity (TF-IDF) still covers the favorites row.
-- "Popular" means popular up to 2017.
+- Films with fewer than 20 training ratings can never be recommended by it, which includes every film released after the training data ends (2014). Favorite-film text similarity (TF-IDF) still covers the favorites row.
+- "Popular" means popular up to the end of 2014.
 
 ## Serving
 
@@ -59,10 +59,12 @@ Each result carries the liked film that contributed most through EASE, shown as 
 
 ## Retraining and releasing
 
+Training writes the model, [hybrid_results.json](hybrid_results.json), and the landing page's copy in `frontend/src/content/modelResults.json`.
+
 ```
 python scripts/train_hybrid.py --seeds 0 1 2     # needs PyTorch; minutes on a GPU
 python scripts/upload_models_hf.py --only hybrid_model.npz
 sha256sum models/hybrid_model.npz                # put the line in deploy/models.sha256
 ```
 
-Use `--only`: without it the script uploads every local model file and can overwrite newer published ones. On deploy, `deploy/fetch-models.sh` downloads the file and refuses one whose checksum differs; without a matching file the application falls back to the content-and-popularity ranking, and `/health` reports `"recommender": "fallback"`.
+Use `--only`: without it the script uploads every local model file and can overwrite newer published ones. On deploy, `deploy/fetch-models.sh` downloads the file and refuses one whose checksum differs, leaving any file already on the server in place. With no usable model file the application falls back to the content-and-popularity ranking, and `/health` reports `"recommender": "fallback"`.

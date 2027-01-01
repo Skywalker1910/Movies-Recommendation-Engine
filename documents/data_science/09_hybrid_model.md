@@ -63,7 +63,7 @@ The notebook builds a pool of up to 500 Bayesian-ranked movies, removes movies a
 
 ## Application relationship
 
-The notebook's hybrid is a research experiment. The application ranks new users with the [EASE + Mult-VAE hybrid](10_hybrid_recommender.md), and accounts linked to a MovieLens user with a blend of FunkSVD, TF-IDF, genre and popularity signals. NeuMF and the Ridge model are not served.
+The notebook's hybrid is a research experiment. The application ranks new users with the [EASE + Mult-VAE hybrid](10_hybrid_recommender.md), and accounts linked to a MovieLens user with a blend of FunkSVD, TF-IDF, genre and popularity signals. An account with no liked film the hybrid knows gets the TF-IDF, genre and popularity part of that blend. NeuMF and the Ridge model are not served.
 
 ## Limitations
 
