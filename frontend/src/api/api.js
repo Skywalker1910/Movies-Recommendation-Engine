@@ -74,8 +74,23 @@ export const userAPI = {
   getProfile:     ()      => http.get('/user/profile'),
   updateProfile:  data    => http.put('/user/profile', data),
   changePassword: data    => http.put('/user/password', data),
-  markWatched:    movieId => http.post('/user/watch',        { movieId }),
+  markWatched:    (movieId, where) => http.post('/user/watch', { movieId, ...where }),
   removeWatched:  movieId => http.delete(`/user/watch/${movieId}`),
+};
+
+// ── Taste: likes, ratings, badges and quick rounds ────────────────────────
+// `where` is { surface, position }: the list a film was opened from, if any.
+export const tasteAPI = {
+  profile:       ()      => http.get('/user/taste'),
+  erase:         ()      => http.delete('/user/taste'),
+  feedback:      movieId => http.get(`/user/feedback/${movieId}`),
+  setFeedback:   (movieId, change) => http.put(`/user/feedback/${movieId}`, change),
+  opened:        (movieId, where)  => http.post('/user/events', { action: 'opened', movieId, ...where }),
+  setSurveys:    enabled   => http.put('/user/surveys/settings', { enabled }),
+  nextSurvey:    requested => http.post('/user/surveys/next', { requested }),
+  startSurvey:   id        => http.post(`/user/surveys/${id}/start`),
+  answerSurvey:  (id, answer) => http.post(`/user/surveys/${id}/answers`, answer),
+  dismissSurvey: id        => http.post(`/user/surveys/${id}/dismiss`),
 };
 
 export const adminAPI = {

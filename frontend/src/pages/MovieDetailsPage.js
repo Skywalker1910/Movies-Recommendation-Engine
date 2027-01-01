@@ -1,32 +1,29 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Star, Check, Film } from 'lucide-react';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { Star, Film } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import MovieCard from '../components/MovieCard';
+import FilmActions from '../components/FilmActions';
 import PosterImage from '../components/PosterImage';
 import { SkeletonRow } from '../components/SkeletonCard';
-import { moviesAPI, userAPI } from '../api/api';
-import { useAuth } from '../context/AuthContext';
+import { moviesAPI, tasteAPI } from '../api/api';
 
 export default function MovieDetailsPage() {
   const { id }      = useParams();
   const navigate    = useNavigate();
-  const { user, refreshUser } = useAuth();
+  const location    = useLocation();
+  // Set when the film was opened from one of our lists, see MovieCard.
+  const { surface, position, recorded } = location.state || {};
 
   const [movie, setMovie]     = useState(null);
   const [similar, setSimilar] = useState([]);
   const [simLoading, setSimLoading] = useState(true);
   const [loading, setLoading] = useState(true);
-  const [watchLoading, setWatchLoading] = useState(false);
-  const [watchMsg, setWatchMsg] = useState('');
-
-  const isWatched = user?.watchedMovies?.includes(Number(id));
 
   useEffect(() => {
     window.scrollTo(0, 0);
     setLoading(true);
     setSimLoading(true);
-    setWatchMsg('');
 
     moviesAPI.getById(id)
       .then(r => setMovie(r.data))
@@ -39,25 +36,12 @@ export default function MovieDetailsPage() {
       .finally(() => setSimLoading(false));
   }, [id]);
 
-  const handleWatch = async () => {
-    if (!user) { navigate('/login'); return; }
-    setWatchLoading(true);
-    try {
-      if (isWatched) {
-        await userAPI.removeWatched(Number(id));
-        setWatchMsg('Removed from watched');
-      } else {
-        await userAPI.markWatched(Number(id));
-        setWatchMsg('Marked as watched');
-      }
-      await refreshUser();
-    } catch (_) {
-      setWatchMsg('Could not update');
-    } finally {
-      setWatchLoading(false);
-      setTimeout(() => setWatchMsg(''), 3000);
-    }
-  };
+  useEffect(() => {
+    if (!surface || recorded) return;
+    tasteAPI.opened(Number(id), { surface, position }).catch(() => {});
+    // The browser keeps this state on reload, which is not a second opening.
+    navigate(location.pathname, { replace: true, state: { surface, position, recorded: true } });
+  }, [id, surface, position, recorded, location.pathname, navigate]);
 
   if (loading) return (
     <div style={{ paddingTop: 64 }}>
@@ -140,16 +124,7 @@ export default function MovieDetailsPage() {
             <p className="details-overview">{movie.overview}</p>
           )}
 
-          <div className="details-actions">
-            <button
-              className={`btn ${isWatched ? 'btn-outline' : 'btn-primary'}`}
-              onClick={handleWatch}
-              disabled={watchLoading}
-            >
-              {watchLoading ? '...' : isWatched ? <><Check size={14} /> Watched — Remove</> : 'Mark as Watched'}
-            </button>
-            {watchMsg && <span className="watched-badge">{watchMsg}</span>}
-          </div>
+          <FilmActions movieId={Number(id)} where={{ surface, position }} />
 
           {movie.director && (
             <div className="details-section">
@@ -179,7 +154,7 @@ export default function MovieDetailsPage() {
           : similar.length === 0
             ? <p style={{ color: 'var(--text-2)', fontSize: 14 }}>No similar films found.</p>
             : <div className="scroll-row">
-                {similar.map(m => <MovieCard key={m.id} movie={m} />)}
+                {similar.map((m, index) => <MovieCard key={m.id} movie={m} surface="similar" position={index} />)}
               </div>
         }
       </div>

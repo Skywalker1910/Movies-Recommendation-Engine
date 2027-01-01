@@ -18,6 +18,13 @@ const HERO_INTERVAL_MS = 7000;
 function useRecs(section) {
   const [data, setData]   = useState([]);
   const [loading, setLoading] = useState(true);
+  // A finished quick round changes what we would recommend, so ask again.
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const onChange = () => setRound(value => value + 1);
+    window.addEventListener('taste-changed', onChange);
+    return () => window.removeEventListener('taste-changed', onChange);
+  }, []);
   useEffect(() => {
     let active = true;
     moviesAPI.recommendations(section, 20)
@@ -25,7 +32,7 @@ function useRecs(section) {
       .catch(() => { if (active) setData([]); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [section]);
+  }, [section, round]);
   return { data, loading };
 }
 
@@ -42,7 +49,7 @@ function RecSection({ section, title, accent, results: { data, loading } }) {
         : data.length === 0
           ? <p style={{ color: 'var(--text-2)', fontSize: 14 }}>Nothing to show yet — add some favourite films to your profile.</p>
           : <div className="scroll-row">
-              {data.map(m => <MovieCard key={m.id} movie={m} />)}
+              {data.map((m, index) => <MovieCard key={m.id} movie={m} surface={section} position={index} />)}
             </div>
       }
     </div>
@@ -109,7 +116,9 @@ export default function DashboardPage() {
           {featured?.overview && <p className="hero-overview">{featured.overview}</p>}
           <div className="hero-actions">
             {featured && (
-              <button className="btn btn-primary" onClick={() => navigate(`/movie/${featured.id}`)}>
+              <button className="btn btn-primary" onClick={() => navigate(
+                `/movie/${featured.id}`, { state: { surface: 'hero', position: heroIndex % slides.length } },
+              )}>
                 <Play size={14} /> More Info
               </button>
             )}
