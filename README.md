@@ -14,7 +14,7 @@ The research compares content retrieval, memory-based collaborative filtering, m
 
 ```mermaid
 flowchart LR
-    Sources[MovieLens, TMDB snapshot, IMDb] --> Notebooks[Research notebooks]
+    Sources[MovieLens, TMDB snapshot, Wikidata, IMDb] --> Notebooks[Research notebooks]
     Notebooks --> Artifacts[Catalog and model artifacts]
     Viewer[Movie viewer] --> Client[React routes and separate user/admin sessions]
     Client --> Axios[Axios API clients]

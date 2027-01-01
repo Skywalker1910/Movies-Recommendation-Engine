@@ -32,7 +32,7 @@ SERVED_FILES = [
     "user_id_map.pkl",
     "movie_id_map.pkl",
     "tfidf_matrix.npz",
-    "title_to_idx.pkl",
+    "content_ids.npy",
     "hybrid_model.npz",
 ]
 
