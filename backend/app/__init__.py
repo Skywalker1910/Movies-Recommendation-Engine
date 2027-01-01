@@ -60,9 +60,14 @@ def create_app(env: str = "development") -> Flask:
         security = get_security_state(user)
         if security and (not security.is_active or security.password_reset_required):
             return True
+        issued_at = payload.get("authIssuedAt")
+        # SQLite can give a deleted user's ID to the next sign-up: a token from
+        # before this account existed belongs to somebody else.
+        if (issued_at is not None and user.created_at
+                and float(issued_at) < user.created_at.replace(tzinfo=timezone.utc).timestamp()):
+            return True
         token_state = db.session.get(UserTokenState, user_id)
         if token_state:
-            issued_at = payload.get("authIssuedAt")
             # Stored as naive UTC; without the zone it would be read as local time.
             valid_after = token_state.valid_after.replace(tzinfo=timezone.utc)
             if issued_at is None or float(issued_at) < valid_after.timestamp():

@@ -12,6 +12,7 @@ from app.models import (
     RecommendationImpression, User,
 )
 from app.movie_service import movie_service
+from app.admin_service import delete_user
 from config import TestingConfig
 from tests.fake_catalog import ACCOUNT, FAVORITES, install, series_rows, sign_up
 
@@ -345,6 +346,14 @@ class OwnershipTests(AppTest):
         self.assertEqual(self.client.get("/user/taste", headers=self.other).status_code, 401)
         newest = self.client.get("/admin/audit-log", headers=admin).json[0]
         self.assertEqual((newest["action"], newest["details"]), ("user.deleted", {"userId": 2}))
+
+    def test_a_deleted_users_token_does_not_open_the_next_account(self):
+        delete_user(db.session.get(User, 2))
+        db.session.commit()
+        newcomer = sign_up(self.client, "c@example.com")
+        self.assertEqual(User.query.order_by(User.id.desc()).first().id, 2)  # ID reused
+        self.assertEqual(self.client.get("/auth/me", headers=self.other).status_code, 401)
+        self.assertEqual(self.client.get("/auth/me", headers=newcomer).status_code, 200)
 
     def test_a_reused_id_does_not_inherit_old_rows(self):
         self._fill(self.other)
