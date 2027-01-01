@@ -39,7 +39,9 @@ jobs:
             cd ~/Movies-Recommendation-Engine
             git fetch origin main
             git checkout -q main
-            git merge --ff-only origin/main
+            # Also follows a rewritten history. Aborts, changing nothing, if a
+            # file edited on the server would be overwritten.
+            git reset --keep origin/main
 
             # A failed backup or model check stops here, with the old release still running.
             bash deploy/backup-db.sh
