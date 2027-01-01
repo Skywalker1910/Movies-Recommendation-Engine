@@ -8,7 +8,7 @@ A graduate-level study of movie recommendation methods with a Flask API, React a
 
 ## Purpose
 
-The research compares content retrieval, memory-based collaborative filtering, matrix factorization, neural recommenders, and hybrid ranking. The application serves a hybrid of EASE, a Mult-VAE neural network, and recent popularity, which works from the films a new user says they like. Accounts linked to a MovieLens user add FunkSVD to content, genre, and popularity signals instead; synthetic demo accounts do not retrain models.
+The research compares content retrieval, memory-based collaborative filtering, matrix factorization, neural recommenders, and hybrid ranking. The application serves a hybrid of EASE, a Mult-VAE neural network, and recent popularity, which works from the films a new user says they like. Accounts linked to a MovieLens user are ranked by FunkSVD with content, genre, and popularity signals instead. Demo accounts do not retrain any model.
 
 ## System at a glance
 
@@ -33,7 +33,7 @@ flowchart LR
     Catalog --> TMDB[TMDB API]
 ```
 
-The notebooks produce offline model artifacts. The API loads them when recommendations are first requested, combines available signals, and enriches returned movies through TMDB. [System architecture](documents/architecture/system_architecture.md) explains the inference, authentication, catalog, and deployment subsystems. The [interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) provides a source-linked view of the repository modules.
+The notebooks and `scripts/train_hybrid.py` produce offline model artifacts. In production the API loads them in the background after a start (the development server loads them on the first recommendation request), combines available signals, and enriches returned movies through TMDB. [System architecture](documents/architecture/system_architecture.md) explains the inference, authentication, catalog, and deployment subsystems. The [interactive GitDiagram map](https://gitdiagram.com/skywalker1910/movies-recommendation-engine) provides a source-linked view of the repository modules.
 
 ## Models and evidence
 
@@ -50,6 +50,7 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 
 ## Application highlights
 
+- The landing page explains the data and models, and a preview gives recommendations without an account.
 - Onboarding records favorite genres and films to support new accounts.
 - The dashboard shows personalized picks, favorites-based discovery, trending titles, and a rotating featured film.
 - Signed-in users can like, rate, or reject films, and their recommendations follow.
@@ -58,13 +59,15 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 - Profiles manage preferences and watched films; large lists display in pages.
 - Movie details and posters use cached TMDB enrichment with local metadata fallbacks.
 - An isolated `/admin` portal provides account controls, model inventory, configuration versions, TMDB checks, and audit records.
+- Signing out revokes the account's tokens. Requests are rate limited and inputs are size bounded.
 
 ## Technology
 
 | Area | Tools |
 |---|---|
-| Research | Python, pandas, SciPy, scikit-learn, PyTorch, Jupyter |
-| API and persistence | Flask, SQLAlchemy, Flask-JWT-Extended, Flask-Bcrypt, SQLite; PostgreSQL in development Docker Compose |
+| Research and training | Python, pandas, SciPy, scikit-learn, PyTorch, Jupyter |
+| Model serving | NumPy, SciPy, scikit-learn (PyTorch is not needed to serve) |
+| API and persistence | Flask, SQLAlchemy, Flask-JWT-Extended, Flask-Bcrypt, Flask-Limiter, SQLite; PostgreSQL in development Docker Compose |
 | Client | React 18, React Router 6, Axios |
 | Delivery | Docker, nginx, gunicorn, GitHub Actions, AWS EC2 |
 | External metadata | TMDB API; credentials stay on the backend |
@@ -77,8 +80,10 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 | `data_science/processed/`, `models/` | Processed data and serialized model artifacts |
 | `backend/` | REST API, recommendation service, accounts, admin controls, and tests |
 | `frontend/` | React client and production nginx configuration |
+| `scripts/` | Model training, retraining, release, and demo-account utilities |
+| `deploy/` | Server setup, model download, database backup, and certificate renewal scripts |
 | `documents/` | Model methods, architecture, local setup, and engineering reports |
-| `.github/workflows/` | Test, build, and deployment workflows |
+| `.github/workflows/` | Tests and image checks, deployment after CI passes on `main`, and a scheduled uptime check |
 
 ## Documentation
 
@@ -88,7 +93,7 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 - [Local development and verification](documents/development/local_setup.md)
 - [Security review](documents/security/security_review.md) and [refactoring report](documents/development/refactor_report.md)
 
-This is a research application for a small audience. The trained collaborative models only cover MovieLens users and movies represented in their artifacts. The catalog is based on a historical snapshot; live TMDB calls enrich existing results rather than continuously retraining the models.
+This is a research application for a small audience. The trained models only cover the movies represented in their artifacts, and FunkSVD also only covers MovieLens users. The serving hybrid learns from ratings before 2015, so it does not recommend later films. The catalog is based on a historical snapshot; live TMDB calls enrich existing results rather than continuously retraining the models.
 
 ## License
 

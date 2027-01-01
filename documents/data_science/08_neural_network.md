@@ -56,6 +56,8 @@ NeuMF did not outperform the simpler factorization model for established users. 
 
 ## Later retraining and serving status
 
+**NeuMF is not served.** It can only score users it was trained on, so it never ran for a new account. New users are ranked by the [EASE + Mult-VAE hybrid](10_hybrid_recommender.md), and the backend does not load NeuMF or PyTorch.
+
 The repository contains later retraining scripts and metrics in addition to this notebook's v1 result:
 
 | Version | Architecture and regularization | Trained epochs | Recorded RMSE / MAE | Location |
@@ -64,7 +66,7 @@ The repository contains later retraining scripts and metrics in addition to this
 | Retrained v2 | GMF 16; MLP 32, layers 64/32; dropout 0.4; weight decay 0.005 | 25 | 0.8543 / 0.6452 | Root `models/` |
 | Staged v3 | GMF 24; MLP 48, layers 96/48; dropout 0.3; weight decay 0.001 | 40 | 0.7992 / 0.6021 | `models/v3/` |
 
-Both later scripts use batch size 2,048 and learning rate 0.0005; their metric/config files record the shown results. They sample qualifying validation users independently from the notebook, so the figures are not a controlled paired comparison. The Flask service reads root `models/` by default, which locally contains v2. It does not load staged v3 without artifact promotion. A local artifact-load check succeeded for the root checkpoint. NeuMF scores apply only to users and movies represented in its training mappings; the backend continues with other signals if the checkpoint is unavailable. [Model guide](models.md#neural-collaborative-filtering-neumf) gives the full version context.
+Both later scripts use batch size 2,048 and learning rate 0.0005; their metric/config files record the shown results. They sample qualifying validation users independently from the notebook, so the figures are not a controlled paired comparison. [Model guide](models.md#neural-collaborative-filtering-neumf) gives the full version context.
 
 ## Limitations
 
