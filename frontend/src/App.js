@@ -11,6 +11,8 @@ import DashboardPage    from './pages/DashboardPage';
 import MovieDetailsPage from './pages/MovieDetailsPage';
 import ProfilePage      from './pages/ProfilePage';
 import TmdbAttribution  from './components/TmdbAttribution';
+import SurveyPrompt     from './components/SurveyPrompt';
+import BadgeToast       from './components/BadgeToast';
 import AdminPage        from './pages/AdminPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import AdminPasswordSetupPage from './pages/AdminPasswordSetupPage';
@@ -41,6 +43,8 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <TmdbAttribution />
+        <SurveyPrompt />
+        <BadgeToast />
       </Router>
     </AuthProvider>
   );
