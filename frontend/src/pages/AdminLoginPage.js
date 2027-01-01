@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import AuthLayout from '../components/AuthLayout';
+import { Field, Notice } from '../components/ui';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
 export default function AdminLoginPage() {
@@ -22,30 +25,20 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <main className="admin-login-page page-enter">
-      <section className="admin-login-card">
-        <div className="admin-login-mark">AC</div>
-        <div className="admin-eyebrow">Restricted system</div>
-        <h1>Administrator access</h1>
-        <p>Use the credentials assigned to your separate administrator account.</p>
-        {error && <div className="error-banner">{error}</div>}
-        <form className="auth-form" onSubmit={submit}>
-          <label className="field">Administrator email
-            <input className="input" type="email" required autoComplete="username"
-              value={form.email}
-              onChange={event => setForm(current => ({ ...current, email: event.target.value }))} />
-          </label>
-          <label className="field">Password
-            <input className="input" type="password" required autoComplete="current-password"
-              value={form.password}
-              onChange={event => setForm(current => ({ ...current, password: event.target.value }))} />
-          </label>
-          <button className="btn btn-primary" type="submit" disabled={busy}>
-            {busy ? 'Authenticating...' : 'Access admin center'}
-          </button>
-        </form>
-        <Link to="/" className="admin-back-link">Return to the application</Link>
-      </section>
-    </main>
+    <AuthLayout theme="admin" title="Administrator access"
+      above={<p className="eyebrow"><ShieldCheck size={14} /> Restricted system</p>}
+      intro="Use the credentials assigned to your separate administrator account."
+      below={<Link to="/"><ArrowLeft size={14} /> Return to the application</Link>}>
+      <form className="form" onSubmit={submit}>
+        {error && <Notice tone="error">{error}</Notice>}
+        <Field label="Administrator email" type="email" required autoComplete="username" value={form.email}
+          onChange={event => setForm(current => ({ ...current, email: event.target.value }))} />
+        <Field label="Password" type="password" required autoComplete="current-password" value={form.password}
+          onChange={event => setForm(current => ({ ...current, password: event.target.value }))} />
+        <button className="btn btn-primary btn-lg" type="submit" disabled={busy}>
+          <ShieldCheck size={17} /> {busy ? 'Authenticating…' : 'Access admin center'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

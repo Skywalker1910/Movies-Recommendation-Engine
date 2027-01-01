@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
+import AuthLayout from '../components/AuthLayout';
+import { Field, Notice } from '../components/ui';
 import { adminAPI } from '../api/api';
 
 export default function AdminPasswordSetupPage() {
@@ -30,33 +33,25 @@ export default function AdminPasswordSetupPage() {
   };
 
   return (
-    <main className="admin-login-page page-enter">
-      <section className="admin-login-card">
-        <div className="admin-login-mark">AC</div>
-        <div className="admin-eyebrow">Administrator setup</div>
-        <h1>{complete ? 'Password configured' : 'Set administrator password'}</h1>
-        {complete ? (
-          <>
-            <p>Your isolated administrator credential is ready.</p>
-            <Link to="/admin" className="btn btn-primary">Continue to admin login</Link>
-          </>
-        ) : (
-          <form className="auth-form" onSubmit={submit}>
-            {error && <div className="error-banner">{error}</div>}
-            <label className="field">New password
-              <input className="input" type="password" autoComplete="new-password"
-                value={password} onChange={event => setPassword(event.target.value)} />
-            </label>
-            <label className="field">Confirm password
-              <input className="input" type="password" autoComplete="new-password"
-                value={confirmation} onChange={event => setConfirmation(event.target.value)} />
-            </label>
-            <button className="btn btn-primary" disabled={busy}>
-              {busy ? 'Saving...' : 'Set administrator password'}
-            </button>
-          </form>
-        )}
-      </section>
-    </main>
+    <AuthLayout theme="admin" title={complete ? 'Password configured' : 'Set administrator password'}
+      above={<p className="eyebrow"><ShieldCheck size={14} /> Administrator setup</p>}>
+      {complete ? (
+        <div className="form">
+          <Notice tone="success">Your isolated administrator credential is ready.</Notice>
+          <Link to="/admin" className="btn btn-primary btn-lg">Continue to admin login <ArrowRight size={17} /></Link>
+        </div>
+      ) : (
+        <form className="form" onSubmit={submit}>
+          {error && <Notice tone="error">{error}</Notice>}
+          <Field label="New password" type="password" autoComplete="new-password" placeholder="Min. 12 characters"
+            value={password} onChange={event => setPassword(event.target.value)} />
+          <Field label="Confirm password" type="password" autoComplete="new-password"
+            value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+          <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
+            <KeyRound size={17} /> {busy ? 'Saving…' : 'Set administrator password'}
+          </button>
+        </form>
+      )}
+    </AuthLayout>
   );
 }
