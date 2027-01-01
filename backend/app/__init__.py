@@ -92,13 +92,14 @@ def create_app(env: str = "development") -> Flask:
     @app.route("/health")
     @limiter.exempt
     def health():
-        from .ml_service import recommender_state
+        from .ml_service import model_version, recommender_state
         from .movie_service import movie_service
 
         return jsonify({
             "status": "ok",
             "env": env,
             "recommender": recommender_state(),
+            "model": model_version(),
             "integrations": {
                 "tmdb": "configured" if movie_service.tmdb_enabled else "disabled"
             },

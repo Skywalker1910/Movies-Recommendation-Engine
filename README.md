@@ -94,4 +94,6 @@ This is a research application for a small audience. The trained models only cov
 
 ## License
 
-This project is for educational and portfolio purposes.
+This project is for educational and portfolio purposes and is not commercial. The datasets it uses have their own terms; see [data and third-party licences](DATA_LICENSES.md).
+
+Ratings come from MovieLens: F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems 5, 4: 19:1–19:19. https://doi.org/10.1145/2827872
