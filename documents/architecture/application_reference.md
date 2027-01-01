@@ -106,7 +106,7 @@ TMDB requires attribution. The client includes an approved TMDB logo and the req
 | `GET` | `/auth/me` | Return the current user (JWT required) |
 | `POST` | `/auth/reset-password` | Consume a one-time reset token |
 
-A revoked token, or one for an inactive account or an account that must reset its password, is answered with HTTP 403.
+A revoked token, or one for an inactive account or an account that must reset its password, is answered with HTTP 401.
 
 ### User profile
 
@@ -199,7 +199,7 @@ Limits are counted per client address unless noted, and are kept in the memory o
 | Password | 8 to 128 characters at registration, change, and reset; at least 12 for administrators |
 | Name / email | 100 / 255 characters |
 | Favorite genres / preferred languages | 50 / 30 |
-| Favorite movies / watched movies | 500 / 1,000 |
+| Favorite movies / watched movies | 5 to 20 / 1,000 (older accounts with more or fewer favorites keep them) |
 | Movie batch | 100 IDs |
 | Preview | 6 genres and 5 movie IDs |
 | Results | 50 for search and user recommendations, 30 for similar and preview, 100 for trending |
@@ -239,7 +239,7 @@ See [local setup](../development/local_setup.md#test-and-build) for the test and
 
 ## Known limitations
 
-- Ranking quality is checked offline only, and only for the hybrid and the notebook models; there is no online measurement.
+- Ranking quality is checked offline only, and only for the hybrid and the notebook models; there is no online measurement yet, although the events for it are now recorded.
 - FunkSVD cannot score accounts or movies outside its training mappings, and the hybrid only ranks films with at least 20 ratings before 2015.
 - Live metadata depends on TMDB availability. The bundled snapshot and styled poster fallback provide degraded operation.
 - The Create React App dependency chain is dated and reports transitive security advisories.
