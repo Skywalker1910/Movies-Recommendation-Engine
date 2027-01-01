@@ -64,8 +64,8 @@ def _habit_badges(taste: Taste) -> list:
         Badge("director-5", "Director's Regular", "See 5 films by one director", by_director, 5, "clapper"),
         Badge("ratings-10", "First Reviews", "Rate 10 films", rated, 10, "star"),
         Badge("ratings-50", "House Critic", "Rate 50 films", rated, 50, "star"),
-        Badge("rounds-3", "Good Sport", "Finish 3 quick rounds", rounds, 3, "spark"),
-        Badge("rounds-15", "Front Row Player", "Finish 15 quick rounds", rounds, 15, "spark"),
+        Badge("rounds-3", "Good Sport", "Finish 3 quick rounds", rounds, 3, "question"),
+        Badge("rounds-15", "Front Row Player", "Finish 15 quick rounds", rounds, 15, "question"),
     ]
 
 

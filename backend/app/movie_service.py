@@ -320,14 +320,17 @@ class MovieService:
             self._genre_shares_source = self.df
         return self._genre_shares
 
-    def films_of(self, people) -> dict:
-        """For each person: the IDs of films they directed or had a leading part in."""
+    def films_of(self, people: dict) -> dict:
+        """The film IDs for each {name: "directed" or "acted"}, counting leading parts only."""
         self._load()
         found = {person: [] for person in people}
         for tmdb_id, credits in self._credits.items():
-            for person in {credits.get("director"), *credits.get("cast", [])}:
-                if person in found:
-                    found[person].append(tmdb_id)
+            director = credits.get("director")
+            if people.get(director) == "directed":
+                found[director].append(tmdb_id)
+            for name in set(credits.get("cast", [])):
+                if people.get(name) == "acted":
+                    found[name].append(tmdb_id)
         return found
 
     def search(self, query: str, limit: int = 10) -> list:
