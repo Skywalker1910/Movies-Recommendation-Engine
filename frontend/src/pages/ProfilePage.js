@@ -4,6 +4,9 @@ import Navbar from '../components/Navbar';
 import { useAuth } from '../context/AuthContext';
 import { userAPI, moviesAPI } from '../api/api';
 import useMovieSearch from '../hooks/useMovieSearch';
+import { MIN_FAVOURITES, MAX_FAVOURITES } from '../content/favourites';
+import LanguagePicker from '../components/LanguagePicker';
+import TasteProfile from '../components/TasteProfile';
 
 const GENRES = [
   'Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary',
@@ -11,30 +14,6 @@ const GENRES = [
   'Romance', 'Science Fiction', 'Thriller', 'War', 'Western',
 ];
 
-const LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'hi', label: 'Hindi' },
-  { code: 'es', label: 'Spanish' },
-  { code: 'fr', label: 'French' },
-  { code: 'de', label: 'German' },
-  { code: 'ja', label: 'Japanese' },
-  { code: 'ko', label: 'Korean' },
-  { code: 'zh', label: 'Chinese' },
-  { code: 'it', label: 'Italian' },
-  { code: 'pt', label: 'Portuguese' },
-  { code: 'ru', label: 'Russian' },
-  { code: 'mr', label: 'Marathi' },
-  { code: 'ta', label: 'Tamil' },
-  { code: 'te', label: 'Telugu' },
-  { code: 'ar', label: 'Arabic' },
-  { code: 'th', label: 'Thai' },
-  { code: 'tr', label: 'Turkish' },
-  { code: 'sv', label: 'Swedish' },
-  { code: 'da', label: 'Danish' },
-  { code: 'nl', label: 'Dutch' },
-];
-
-const FREQ_LABELS = { daily: 'Every day', weekly: 'A few times a week', monthly: 'A few times a month' };
 const MOVIES_PER_PAGE = 20;
 
 function useSubmit(fn) {
@@ -154,7 +133,6 @@ export default function ProfilePage() {
   });
 
   const [langs, setLangs] = useState(user?.preferredLanguages ?? ['en']);
-  const toggleLang = code => setLangs(prev => prev.includes(code) ? prev.filter(x => x !== code) : [...prev, code]);
   const langSave = useSubmit(async () => {
     await userAPI.updateProfile({ preferredLanguages: langs });
     await refreshUser();
@@ -167,11 +145,17 @@ export default function ProfilePage() {
   });
   const removeFav = id => setFavIds(prev => prev.filter(x => x !== id));
   const addFav = id => setFavIds(prev => prev.includes(id) ? prev : [...prev, id]);
+  // Accounts from before these limits may hold fewer or more films. Like the
+  // server, let them keep what they have saved, but not move further away.
+  const savedCount = user?.favoriteMovies?.length ?? 0;
+  const fewestFavs = Math.min(MIN_FAVOURITES, savedCount);
+  const mostFavs = Math.max(MAX_FAVOURITES, savedCount);
 
   const [watchIds, setWatchIds] = useState(user?.watchedMovies ?? []);
+  // Quick rounds can add films while this page is open.
+  useEffect(() => { setWatchIds(user?.watchedMovies ?? []); }, [user?.watchedMovies]);
   const removeWatch = async (id) => {
     await userAPI.removeWatched(id);
-    setWatchIds(prev => prev.filter(x => x !== id));
     await refreshUser();
   };
 
@@ -204,25 +188,9 @@ export default function ProfilePage() {
           <div className="profile-avatar-lg">{initials}</div>
           <div className="profile-name">{user?.firstName} {user?.lastName}</div>
           <div className="profile-email">{user?.email}</div>
-          <div className="profile-stats">
-            <div className="stat-card">
-              <div className="stat-value">{watchIds.length}</div>
-              <div className="stat-label">Watched</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">{favIds.length}</div>
-              <div className="stat-label">Favourites</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value">{genres.length}</div>
-              <div className="stat-label">Genres</div>
-            </div>
-            <div className="stat-card">
-              <div className="stat-value" style={{ fontSize: 18 }}>{FREQ_LABELS[user?.preferences?.watchingFrequency] ?? '—'}</div>
-              <div className="stat-label">Viewing freq.</div>
-            </div>
-          </div>
         </div>
+
+        <TasteProfile name={user?.firstName} version={`${user?.watchedMovies}|${user?.favoriteMovies}`} />
 
         {/* Name */}
         <div className="profile-section">
@@ -274,16 +242,9 @@ export default function ProfilePage() {
         <div className="profile-section">
           <div className="profile-section-title">Language Preferences</div>
           <p style={{ color: 'var(--text-2)', fontSize: 13, marginBottom: 12 }}>
-            Select your preferred movie languages. Recommendations will prioritise films in these languages.
+            We only recommend films made in these languages. Choose “Any language” to see films from everywhere.
           </p>
-          <div className="genre-grid" style={{ marginBottom: 16 }}>
-            {LANGUAGES.map(l => (
-              <button key={l.code} type="button"
-                className={`genre-chip ${langs.includes(l.code) ? 'selected' : ''}`}
-                onClick={() => toggleLang(l.code)}
-              >{l.label}</button>
-            ))}
-          </div>
+          <div style={{ marginBottom: 16 }}><LanguagePicker value={langs} onChange={setLangs} /></div>
           {langSave.err && <div className="error-banner">{langSave.err}</div>}
           <div className="profile-action">
             {langSave.msg && <span className="success-msg"><Check size={14} /> {langSave.msg}</span>}
@@ -296,12 +257,18 @@ export default function ProfilePage() {
         {/* Favourite Movies */}
         <div className="profile-section">
           <div className="profile-section-title">Favourite Movies</div>
-          <MovieSearch onAdd={addFav} excludeIds={favIds} />
+          <p className="profile-note">
+            {favIds.length} of {MAX_FAVOURITES} chosen. {favIds.length < MIN_FAVOURITES
+              ? `With at least ${MIN_FAVOURITES}, your recommendations fit you better.`
+              : `Keep at least ${MIN_FAVOURITES}.`}
+          </p>
+          {favIds.length < mostFavs && <MovieSearch onAdd={addFav} excludeIds={favIds} />}
           <MovieListEditor movieIds={favIds} onRemove={removeFav} emptyText="No favourite movies yet. Search above to add some!" />
           {favSave.err && <div className="error-banner">{favSave.err}</div>}
           <div className="profile-action">
             {favSave.msg && <span className="success-msg"><Check size={14} /> {favSave.msg}</span>}
-            <button className="btn btn-primary btn-sm" onClick={favSave.submit} disabled={favSave.loading}>
+            <button className="btn btn-primary btn-sm" onClick={favSave.submit}
+              disabled={favSave.loading || favIds.length < fewestFavs}>
               {favSave.loading ? 'Saving…' : 'Save Favourites'}
             </button>
           </div>
