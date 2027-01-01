@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from app import surveys, taste
+from app.auth import create_user_token
 from app.extensions import db
 from app.models import InteractionEvent, Survey, SurveyItem, SurveySetting, User, utc_now
 from app.movie_service import movie_service
@@ -197,6 +198,8 @@ class ScheduleTests(SurveyTest):
     def test_a_new_account_is_left_alone_for_a_moment(self):
         self.user.created_at = utc_now()
         db.session.commit()
+        # A token from before the account existed is refused, so sign in again.
+        self.me = {"Authorization": f"Bearer {create_user_token(self.user)}"}
         reply = self.auto()
         self.assertIsNone(reply["survey"])
         self.assertTrue(0 < reply["retryAfterSeconds"] <= 120)
