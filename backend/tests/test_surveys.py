@@ -7,6 +7,7 @@ from unittest.mock import patch
 from app import surveys, taste
 from app.extensions import db
 from app.models import InteractionEvent, Survey, SurveyItem, SurveySetting, User, utc_now
+from app.movie_service import movie_service
 from tests.fake_catalog import sign_up
 from tests.test_taste import AppTest
 
@@ -61,6 +62,18 @@ class StyleTests(SurveyTest):
         self.assertIn("2 of the 4 Saga films in our catalog", round_.intro)
         survey = self.round("franchise")
         self.assertEqual([item["extra"] for item in survey["items"]], [False] * 2 + [True] * 3)
+
+    def test_a_directors_round_leaves_out_films_they_only_acted_in(self):
+        self.user.watched_movies = [10, 15, 20]  # every fifth film has the same director
+        db.session.commit()
+        for film in (21, 22, 23):
+            movie_service._credits[film]["cast"] = ["D. Rector"]
+        for seed in range(5):
+            round_ = self.build("person", seed)
+            self.assertEqual(round_.title, "More by D. Rector")
+            asked = {pick.tmdb_id for pick in round_.picks if pick.source == "person"}
+            self.assertTrue(asked)
+            self.assertEqual({film % 5 for film in asked}, {0})
 
     def test_styles_without_enough_history_step_aside(self):
         self.user.favorite_movies = [3]
