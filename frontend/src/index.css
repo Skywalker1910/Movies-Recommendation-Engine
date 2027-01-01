@@ -302,6 +302,7 @@ img  { display: block; max-width: 100%; }
 .auth-switch a { color: var(--red); font-weight: 600; }
 .auth-switch a:hover { text-decoration: underline; }
 .auth-error  { background: rgba(255,77,77,.12); border: 1px solid rgba(255,77,77,.3); border-radius: var(--r); padding: 10px 14px; font-size: 13px; color: #ff7070; }
+.auth-notice { background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--r); padding: 10px 14px; font-size: 13px; color: var(--text-2); }
 
 /* Register steps */
 .reg-progress       { display: flex; align-items: center; gap: 6px; margin-bottom: 28px; }

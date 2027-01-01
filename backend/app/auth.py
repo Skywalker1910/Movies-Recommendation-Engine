@@ -17,7 +17,7 @@ from .limits import login_limits, signup_limit, reset_limit
 auth_bp = Blueprint("auth", __name__)
 
 
-def _create_user_token(user):
+def create_user_token(user):
     return create_access_token(
         identity=str(user.id),
         additional_claims={
@@ -68,7 +68,7 @@ def register():
     db.session.add(user)
     db.session.commit()
 
-    token = _create_user_token(user)
+    token = create_user_token(user)
     return jsonify({"token": token, "user": user.to_dict()}), 201
 
 
@@ -101,7 +101,7 @@ def login():
         if security.password_reset_required:
             return jsonify({"error": "A password reset is required for this account"}), 403
 
-    token = _create_user_token(user)
+    token = create_user_token(user)
     return jsonify({"token": token, "user": user.to_dict()}), 200
 
 

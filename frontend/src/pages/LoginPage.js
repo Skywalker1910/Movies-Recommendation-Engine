@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import Brand from '../components/Brand';
 
 export default function LoginPage() {
-  const { login }    = useAuth();
+  const { login, sessionEnded } = useAuth();
   const navigate     = useNavigate();
   const [form, setForm]   = useState({ email: '', password: '' });
   const [error, setError] = useState('');
@@ -34,6 +34,9 @@ export default function LoginPage() {
         <p className="auth-sub">Sign in to see your personalised recommendations.</p>
 
         {error && <div className="auth-error">{error}</div>}
+        {!error && sessionEnded && (
+          <div className="auth-notice" role="status">Your session has ended. Please sign in again.</div>
+        )}
 
         <form className="auth-form" onSubmit={handleSubmit}>
           <div className="field">

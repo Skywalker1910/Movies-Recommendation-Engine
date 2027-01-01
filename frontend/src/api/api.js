@@ -12,16 +12,19 @@ http.interceptors.request.use(config => {
   return config;
 });
 
-// ── Response interceptor: clear token on 401 ─────────────────────────────
+// ── Response interceptor: end the session on 401 ──────────────────────────
+// Expired and revoked tokens both answer 401. AuthContext listens for the event.
 http.interceptors.response.use(
   res => res,
   err => {
-    if (err.response?.status === 401) {
-      const isAuthCall = err.config?.url?.includes('/auth/');
-      if (!isAuthCall) {
-        localStorage.removeItem('token');
-        window.location.href = '/login';
-      }
+    const aboutSession = !/\/auth\/(login|logout)$/.test(err.config?.url ?? '');
+    const current = localStorage.getItem('token');
+    // A slow request may still carry the token from before a password change;
+    // its refusal says nothing about the token stored since.
+    const sentCurrent = err.config?.headers?.Authorization === `Bearer ${current}`;
+    if (err.response?.status === 401 && aboutSession && current && sentCurrent) {
+      localStorage.removeItem('token');
+      window.dispatchEvent(new Event('session-ended'));
     }
     return Promise.reject(err);
   }
