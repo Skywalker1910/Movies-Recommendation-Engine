@@ -56,17 +56,12 @@ cd "$REPO_DIR"
 echo "=== Creating data directories ==="
 mkdir -p data/movielens models data_science/processed
 
-echo "=== Installing pip + huggingface_hub ==="
-sudo yum install -y python3-pip 2>/dev/null || sudo apt-get install -y python3-pip
-pip3 install --quiet huggingface_hub
-
 echo "=== Downloading ML models from Hugging Face Hub ==="
-python3 -c "
-from huggingface_hub import snapshot_download
-snapshot_download('Skywalker1910/movie-rec-models', local_dir='models/',
-                  allow_patterns=['*.pkl','*.npz','*.pt','*.npy','*.joblib'])
-print('Models downloaded successfully')
-"
+if [ -z "${HF_TOKEN:-}" ]; then
+    echo "The model repository is private. Run again as: HF_TOKEN=<read-only token> bash $0" >&2
+    exit 1
+fi
+bash deploy/fetch-models.sh
 
 echo ""
 echo "=========================================="
@@ -82,6 +77,6 @@ echo "  4. Generate secrets:      python3 -c \"import secrets; print(secrets.tok
 echo "  5. Deploy:                docker compose -f docker-compose.prod.yml up -d --build"
 echo "  6. Create admin:          docker compose -f docker-compose.prod.yml exec backend flask create-admin"
 echo ""
-echo " ML models are auto-downloaded from HuggingFace: Skywalker1910/movie-rec-models"
+echo " Models come from the release in backend/models.revision (deploy/fetch-models.sh)"
 echo " Your app will be at: http://<EC2-PUBLIC-IP>"
 echo "=========================================="
