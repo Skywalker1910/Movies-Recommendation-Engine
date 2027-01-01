@@ -4,12 +4,12 @@
   "private": true,
   "dependencies": {
     "@babel/plugin-proposal-private-property-in-object": "^7.21.11",
-    "axios": "1.22.0",
-    "lucide-react": "^1.49.0",
+    "axios": "1.23.0",
+    "lucide-react": "^1.96.0",
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.0.0",
-    "react-scripts": "5.0.0",
+    "react-scripts": "5.0.1",
     "web-vitals": "^5.1.0"
   },
   "scripts": {
