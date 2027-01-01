@@ -24,7 +24,12 @@ jobs:
       - name: Deploy via SSH
         # Pinned to a commit: this step holds the server's SSH key.
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2  # v1.2.5
+        env:
+          # Read-only token for the private model repository. Passed to this
+          # session only; it is not written to the server.
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         with:
+          envs: HF_TOKEN
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
@@ -35,6 +40,9 @@ jobs:
             git fetch origin main
             git checkout -q main
             git merge --ff-only origin/main
+
+            # A failed backup or model check stops here, with the old release still running.
+            bash deploy/backup-db.sh
             bash deploy/fetch-models.sh
 
             # Build and deploy

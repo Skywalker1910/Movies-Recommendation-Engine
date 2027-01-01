@@ -1,124 +1,102 @@
 """
-Upload production models to Hugging Face Hub.
+Publish a model release to the private Hugging Face repository and record it in git.
 
-First-time setup:
-  pip install huggingface_hub
-  huggingface-cli login
+    huggingface-cli login                 # once, with a token that can write
+    python scripts/upload_models_hf.py --tag serving-2027-01-01
+    python scripts/upload_models_hf.py --tag serving-2027-02-01 --experiments
 
-Usage:
-  python scripts/upload_models_hf.py                    # upload production models
-  python scripts/upload_models_hf.py --include-training  # also upload training artifacts
-  python scripts/upload_models_hf.py --tag v2-models     # tag current commit on HF
+The served files, the model card and (with --experiments) the experimental models go
+up in one commit. Its hash and the checksum of every served file are written to
+backend/models.revision and backend/models.sha256. Commit both: the application and
+the deploy use exactly that release.
+
+The repository must stay private. user_item_matrix.npz holds the MovieLens ratings,
+and that dataset's licence does not allow redistributing them (DATA_LICENSES.md).
 """
 import argparse
-import os
+import hashlib
 import pathlib
-import shutil
-import tempfile
+import sys
 
-from huggingface_hub import HfApi, create_repo
+from huggingface_hub import CommitOperationAdd, HfApi
 
 REPO_ID = "Skywalker1910/movie-rec-models"
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
+MODEL_CARD = ROOT / "data_science" / "MODEL_CARD.md"
 
-PRODUCTION_FILES = [
+# The same files as backend/app/ml_service.py loads; a test compares the two.
+SERVED_FILES = [
     "funksvd_model.pkl",
     "user_item_matrix.npz",
     "user_id_map.pkl",
     "movie_id_map.pkl",
-    "ncf_model_weights.pt",
-    "ncf_config.pkl",
-    "ncf_user_enc.pkl",
-    "ncf_movie_enc.pkl",
     "tfidf_matrix.npz",
     "title_to_idx.pkl",
     "hybrid_model.npz",
 ]
 
-TRAINING_FILES = [
-    "svd_user_factors.npy",
-    "svd_item_factors.npy",
-    "svd2_user_factors.npy",
-    "svd2_item_factors.npy",
-    "svd2_user_means.npy",
-    "nmf_user_factors.npy",
-    "nmf_item_factors.npy",
-    "tfidf_vectorizer.joblib",
-    "ncf_eval_metrics.pkl",
-]
+# Kept for reproducibility, never loaded by the application: folder -> local files.
+EXPERIMENTS = {
+    "funksvd_v3": ["models/v3/funksvd_*"],
+    "ncf_v3": ["models/v3/ncf_*"],
+    "ncf_v2": ["models/ncf_*"],
+    "multvae": [".local/exp/multvae.pt"],
+    "factors": ["models/funksvd_*_factors.npy", "models/hybrid_weight_search.pkl"],
+}
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def experiment_operations():
+    for folder, patterns in EXPERIMENTS.items():
+        files = sorted(path for pattern in patterns for path in ROOT.glob(pattern))
+        if not files:
+            print(f"  SKIP (no local files): experiments/{folder}")
+        for path in files:
+            yield CommitOperationAdd(f"experiments/{folder}/{path.name}", str(path))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Upload models to Hugging Face Hub")
-    parser.add_argument("--include-training", action="store_true",
-                        help="Also upload training artifacts")
-    parser.add_argument("--tag", type=str, default=None,
-                        help="Create a tag on HF repo (e.g. v2-models)")
-    parser.add_argument("--v3", action="store_true",
-                        help="Upload v3 candidate models from models/v3/")
-    parser.add_argument("--only", nargs="+", metavar="FILE",
-                        help="Upload just these files from models/. Use this to add one "
-                             "model without overwriting the others with local copies")
+    parser = argparse.ArgumentParser(description="Publish a model release")
+    parser.add_argument("--tag", required=True, help="Release name, e.g. serving-2027-01-01")
+    parser.add_argument("--experiments", action="store_true",
+                        help="Also upload the experimental models")
     args = parser.parse_args()
 
+    missing = [name for name in SERVED_FILES if not (MODELS / name).exists()]
+    if missing:
+        sys.exit(f"Missing from models/: {', '.join(missing)}")
+
     api = HfApi()
-    user = api.whoami()
-    print(f"Logged in as: {user['name']}")
+    api.create_repo(REPO_ID, repo_type="model", exist_ok=True, private=True)
+    if not api.model_info(REPO_ID).private:
+        sys.exit(f"{REPO_ID} is public. The dataset licence forbids redistributing "
+                 "the ratings in it. Make the repository private first.")
 
-    create_repo(REPO_ID, repo_type="model", exist_ok=True, private=False)
-    print(f"Repo: https://huggingface.co/{REPO_ID}")
+    operations = [CommitOperationAdd(name, str(MODELS / name)) for name in SERVED_FILES]
+    operations.append(CommitOperationAdd("README.md", str(MODEL_CARD)))
+    if args.experiments:
+        operations.extend(experiment_operations())
 
-    # Stage files into a temp dir, then upload_folder in one commit
-    with tempfile.TemporaryDirectory() as staging:
-        staging = pathlib.Path(staging)
+    print(f"Uploading {len(operations)} files in one commit...")
+    revision = api.create_commit(
+        repo_id=REPO_ID, repo_type="model", operations=operations,
+        commit_message=f"Release {args.tag}",
+    ).oid
+    api.create_tag(REPO_ID, tag=args.tag, revision=revision, repo_type="model")
 
-        files_to_upload = list(args.only or PRODUCTION_FILES)
-        if args.include_training and not args.only:
-            files_to_upload += TRAINING_FILES
-
-        copied = 0
-        for fname in files_to_upload:
-            src = MODELS / fname
-            if not src.exists():
-                print(f"  SKIP (not found): {fname}")
-                continue
-            size_mb = src.stat().st_size / (1024 * 1024)
-            dst = staging / fname
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            print(f"  Staged: {fname} ({size_mb:.1f} MB)")
-            copied += 1
-
-        if args.v3:
-            v3_dir = MODELS / "v3"
-            if v3_dir.exists():
-                for f in sorted(v3_dir.iterdir()):
-                    if f.is_file():
-                        size_mb = f.stat().st_size / (1024 * 1024)
-                        dst = staging / "v3" / f.name
-                        dst.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(f, dst)
-                        print(f"  Staged: v3/{f.name} ({size_mb:.1f} MB)")
-                        copied += 1
-
-        print(f"\nUploading {copied} files in one commit...")
-        api.upload_folder(
-            folder_path=str(staging),
-            repo_id=REPO_ID,
-            repo_type="model",
-            commit_message=f"Upload {copied} model artifacts",
-        )
-        print("Upload complete!")
-
-    if args.tag:
-        api.create_tag(REPO_ID, tag=args.tag, repo_type="model")
-        print(f"Tagged as: {args.tag}")
-
-    print(f"\nAll {copied} files uploaded to https://huggingface.co/{REPO_ID}")
-    print("\nTo download in production:")
-    print("  from huggingface_hub import snapshot_download")
-    print(f'  snapshot_download("{REPO_ID}", local_dir="models/")')
+    manifest = "".join(f"{sha256(MODELS / name)}  {name}\n" for name in SERVED_FILES)
+    (ROOT / "backend" / "models.sha256").write_bytes(manifest.encode())
+    (ROOT / "backend" / "models.revision").write_bytes(f"{revision}\n".encode())
+    print(f"Released {args.tag} at {revision}")
+    print("Commit backend/models.sha256 and backend/models.revision to deploy it.")
 
 
 if __name__ == "__main__":
