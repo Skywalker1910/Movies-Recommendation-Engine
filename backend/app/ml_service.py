@@ -17,6 +17,7 @@ How "recommended" is ranked
 
 "favorites" is content similarity to saved films; "trending" is popularity.
 """
+import hashlib
 import logging
 import os as _os
 import pathlib
@@ -68,11 +69,14 @@ _REQUIRED_FILES = [
     "tfidf_matrix.npz", "title_to_idx.pkl",
 ]
 HYBRID_FILE = "hybrid_model.npz"
-# Pickled files can run code when loaded, so take them from one reviewed commit.
-# hybrid_model.npz holds plain arrays; deploy/fetch-models.sh checks its checksum.
-HF_PICKLE_REVISION = "f30954da8b7e30c20259a809a8ba68f3f5e5eb28"
+# Pickled files can run code when loaded, so every file comes from one reviewed
+# commit. backend/models.sha256 lists their checksums for deploy/fetch-models.sh.
+# The repository is private: downloads need HF_TOKEN.
+MODEL_REVISION = (
+    pathlib.Path(__file__).resolve().parents[1] / "models.revision"
+).read_text().strip()
 
-def _download(fname, revision=None):
+def _download(fname):
     try:
         from huggingface_hub import hf_hub_download
         MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -82,7 +86,7 @@ def _download(fname, revision=None):
             filename=fname,
             local_dir=str(MODELS_DIR),
             repo_type="model",
-            revision=revision,
+            revision=MODEL_REVISION,
         )
     except ImportError:
         logger.warning("huggingface_hub not installed; cannot auto-download models")
@@ -94,7 +98,7 @@ def _ensure_models():
     """Download missing model files. One failure does not stop the others."""
     for fname in [*_REQUIRED_FILES, HYBRID_FILE]:
         if not (MODELS_DIR / fname).exists():
-            _download(fname, None if fname == HYBRID_FILE else HF_PICKLE_REVISION)
+            _download(fname)
 
 
 # Resolve data dir: prefer local, fall back to project-level data/movielens
@@ -226,7 +230,11 @@ def _load_artifacts():
             model = HybridModel.load(MODELS_DIR / HYBRID_FILE)
             art["hybrid_films"] = _catalog_facts(model, art["movie2tmdb"])
             art["hybrid"] = model
-            logger.info("Hybrid model ready: %d films", len(model.movie_ids))
+            art["hybrid_version"] = hashlib.sha256(
+                (MODELS_DIR / HYBRID_FILE).read_bytes()
+            ).hexdigest()[:12]
+            logger.info("Hybrid model ready: %d films, version %s",
+                        len(model.movie_ids), art["hybrid_version"])
         except Exception as exc:
             logger.warning("Hybrid model not available: %s", exc)
 
@@ -288,6 +296,11 @@ def recommender_state() -> str:
     if not _cache.get("loaded"):
         return "loading"
     return "hybrid" if (_cache.get("art") or {}).get("hybrid") is not None else "fallback"
+
+
+def model_version():
+    """Start of the loaded hybrid file's SHA-256, or None when it is not in use."""
+    return (_cache.get("art") or {}).get("hybrid_version")
 
 
 def warm_up() -> None:
