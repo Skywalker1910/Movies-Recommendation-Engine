@@ -50,7 +50,7 @@ export default function TasteCard({ card, name }) {
       )}
       <p className="taste-foot">
         Based on {card.basedOn} {card.basedOn === 1 ? 'film' : 'films'}. Films count as watched if you marked, rated or chose
-        them as favourites, once each. Films you like count double for your genres, and films you rated 1 or 2 stars do not count.
+        them as favourites, once each. For your genres, films you like count double and films you rated 1 or 2 stars are left out.
         {card.filmsWithoutRuntime > 0 && ` ${card.filmsWithoutRuntime} of your films have no running time on record and add no hours.`}
       </p>
     </section>
