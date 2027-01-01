@@ -52,6 +52,9 @@ These are **not one common benchmark**. Content precision uses genre overlap; ra
 
 - Onboarding records favorite genres and films to support new accounts.
 - The dashboard shows personalized picks, favorites-based discovery, trending titles, and a rotating featured film.
+- Signed-in users can like, rate, or reject films, and their recommendations follow.
+- New accounts choose 5 to 20 favorite films and the film languages they want, or any language.
+- A taste card describes each user's viewing in plain counts, with badges for series, studios, and habits. Quick rounds of five questions ask about more films, at most about once a day and with an opt-out. [Details](documents/architecture/taste_profile.md).
 - Profiles manage preferences and watched films; large lists display in pages.
 - Movie details and posters use cached TMDB enrichment with local metadata fallbacks.
 - An isolated `/admin` portal provides account controls, model inventory, configuration versions, TMDB checks, and audit records.
