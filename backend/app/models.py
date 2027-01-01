@@ -13,6 +13,9 @@ On PostgreSQL in production, consider migrating to JSONB for indexing.
 """
 import json
 from datetime import UTC, datetime
+
+from sqlalchemy import delete, event
+
 from .extensions import db
 
 
@@ -289,3 +292,154 @@ class AdminActivityEvent(db.Model):
             "details": self.details,
             "createdAt": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+# ── Taste data ────────────────────────────────────────────────────────────────
+# db.create_all() adds missing tables to the live database but never adds a
+# column to an existing one. Anything new about a user therefore goes into a
+# table below, not onto `users`.
+
+def _owner(**options):
+    return db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False, **options,
+    )
+
+
+class MovieFeedback(db.Model):
+    """What one user currently thinks of one film."""
+
+    __tablename__ = "movie_feedback"
+
+    user_id = _owner(primary_key=True)
+    tmdb_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    liked = db.Column(db.Boolean, default=False, nullable=False)
+    rating = db.Column(db.Integer, nullable=True)  # 1 to 5 stars
+    not_interested = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    updated_at = db.Column(
+        db.DateTime, default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    @property
+    def rejected(self) -> bool:
+        return bool(self.not_interested) or (self.rating is not None and self.rating <= 2)
+
+    @property
+    def positive(self) -> bool:
+        return not self.rejected and (
+            bool(self.liked) or (self.rating is not None and self.rating >= 4)
+        )
+
+
+class InteractionEvent(db.Model):
+    """One thing a user did with a film, in order, and where they did it."""
+
+    __tablename__ = "interaction_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = _owner(index=True)
+    tmdb_id = db.Column(db.Integer, nullable=False)
+    action = db.Column(db.String(20), nullable=False)
+    value = db.Column(db.Integer, nullable=True)  # stars, for "rated"
+    surface = db.Column(db.String(20), nullable=True)
+    position = db.Column(db.Integer, nullable=True)  # place in that list, from 0
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+
+
+class RecommendationImpression(db.Model):
+    """A list of recommendations as it was sent to a user, best first."""
+
+    __tablename__ = "recommendation_impressions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = _owner(index=True)
+    section = db.Column(db.String(20), nullable=False)
+    ranker = db.Column(db.String(20), nullable=False)
+    tmdb_ids_json = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+
+
+class Survey(db.Model):
+    """One short round of questions. `status` is offered, started, completed or dismissed."""
+
+    __tablename__ = "surveys"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = _owner(index=True)
+    style = db.Column(db.String(30), nullable=False)
+    theme = db.Column(db.String(120), nullable=False, default="")
+    title = db.Column(db.String(160), nullable=False)
+    intro = db.Column(db.String(300), nullable=False, default="")
+    requested = db.Column(db.Boolean, default=False, nullable=False)  # asked for by the user
+    status = db.Column(db.String(12), default="offered", nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+    started_at = db.Column(db.DateTime, nullable=True)
+    finished_at = db.Column(db.DateTime, nullable=True)
+
+
+class SurveyItem(db.Model):
+    """One question: a film, or two films to choose between."""
+
+    __tablename__ = "survey_items"
+
+    id = db.Column(db.Integer, primary_key=True)
+    survey_id = db.Column(
+        db.Integer, db.ForeignKey("surveys.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    user_id = _owner(index=True)
+    position = db.Column(db.Integer, nullable=False)
+    tmdb_id = db.Column(db.Integer, nullable=False)
+    other_tmdb_id = db.Column(db.Integer, nullable=True)
+    source = db.Column(db.String(30), nullable=False)  # what put the film here
+    score = db.Column(db.Float, nullable=True)  # the recommender's score, if it had one
+    response = db.Column(db.String(20), nullable=True)
+    rating = db.Column(db.Integer, nullable=True)
+    shown_at = db.Column(db.DateTime, nullable=True)
+    answered_at = db.Column(db.DateTime, nullable=True)
+
+
+class SurveySetting(db.Model):
+    """Whether, and from when, a user may be shown a survey. No row means defaults."""
+
+    __tablename__ = "survey_settings"
+
+    user_id = _owner(primary_key=True)
+    enabled = db.Column(db.Boolean, default=True, nullable=False)
+    next_at = db.Column(db.DateTime, nullable=True)
+    declined_in_a_row = db.Column(db.Integer, default=0, nullable=False)
+    updated_at = db.Column(
+        db.DateTime, default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class BadgeAward(db.Model):
+    __tablename__ = "badge_awards"
+
+    user_id = _owner(primary_key=True)
+    badge_key = db.Column(db.String(60), primary_key=True)
+    progress = db.Column(db.Integer, nullable=False)  # the count that earned it
+    earned_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+
+
+# Children before parents, for databases that enforce foreign keys.
+TASTE_MODELS = (
+    MovieFeedback, InteractionEvent, RecommendationImpression,
+    SurveyItem, Survey, SurveySetting, BadgeAward,
+)
+
+
+def delete_taste_data(user_id: int, connection=None) -> None:
+    """Delete every taste row of one user. The caller commits."""
+    for model in TASTE_MODELS:
+        (connection or db.session).execute(
+            delete(model.__table__).where(model.__table__.c.user_id == user_id)
+        )
+
+
+@event.listens_for(User, "before_delete")
+def _delete_taste_data_with_user(_mapper, connection, user):
+    # SQLite does not enforce foreign keys here, and it gives a deleted user's
+    # ID to the next account, so nothing may be left behind.
+    delete_taste_data(user.id, connection)

@@ -4,6 +4,7 @@ Application factory — creates a fully configured Flask instance.
 Blueprint layout:
   /auth   → auth.py         (register, login, /me)
   /user   → user_routes.py  (profile CRUD, watch history)
+  /user   → taste_routes.py (likes, ratings, taste profile, badges, quick rounds)
   /movies → movie_routes.py (search, details, trending, batch)
   /movies → recommendation_routes.py (/recommendations, /similar/:id)
   /admin  → admin_routes.py   (users, ML diagnostics, model controls, audit)
@@ -76,12 +77,15 @@ def create_app(env: str = "development") -> Flask:
     # Register blueprints
     from .auth import auth_bp
     from .user_routes import user_bp
+    from .taste_routes import taste_bp
     from .movie_routes import movie_bp
     from .recommendation_routes import rec_bp
     from .admin_routes import admin_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(user_bp, url_prefix="/user")
+    # Same prefix on purpose: nginx already forwards /user/.
+    app.register_blueprint(taste_bp, url_prefix="/user")
     app.register_blueprint(movie_bp, url_prefix="/movies")
     app.register_blueprint(rec_bp, url_prefix="/movies")
     app.register_blueprint(admin_bp, url_prefix="/admin")

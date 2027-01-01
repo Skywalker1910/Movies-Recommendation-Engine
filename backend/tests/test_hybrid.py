@@ -10,8 +10,10 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-from app import ml_service
+from app import create_app, ml_service, taste
+from app.extensions import db
 from app.hybrid import FORMAT_VERSION, HybridModel
+from app.models import User
 from app.movie_service import movie_service
 
 # Five films. Liking film 0 speaks for 1 (strongly) and 2; liking 3 speaks for 4.
@@ -136,6 +138,27 @@ class HybridRankingTests(unittest.TestCase):
         components = {film["id"]: film["scoreComponents"]["genre"] for film in result}
         self.assertEqual(components[104], 0.25)
         self.assertEqual(components[101], 0.0)
+
+    def test_likes_and_ratings_of_a_user_change_the_ranking(self):
+        """A like moves the real ranking; a low rating takes the film out of it."""
+        loaded = patch.object(ml_service, "_load", return_value=self.art)
+        loaded.start()
+        self.addCleanup(loaded.stop)
+        with create_app("testing").app_context():
+            user = User(first_name="A", last_name="B", email="h@example.com", password_hash="x")
+            user.favorite_movies, user.preferred_languages = [100], []
+            db.session.add(user)
+            db.session.commit()
+            picks = lambda: taste.recommend_for(user, 5)
+            order = lambda: [film["id"] for film in picks()]
+            self.assertEqual(order(), [101, 102, 103, 104])
+            taste.set_liked(user, 103, True)  # speaks for film 104
+            self.assertEqual(order(), [101, 104, 102])
+            self.assertEqual(picks()[1]["reason"], "Because you liked Other Seed")
+            taste.set_rating(user, 103, 1)
+            self.assertEqual(order(), [101, 102, 104])
+            taste.set_rating(user, 103, 5)
+            self.assertEqual(order(), [101, 104, 102])
 
     def test_linked_accounts_and_unknown_films_do_not_use_the_hybrid(self):
         with patch.object(ml_service, "_hybrid_ranked") as hybrid, \
