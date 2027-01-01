@@ -23,5 +23,5 @@ test('replaces a poster with its fallback when loading fails', () => {
 test('shows the required TMDB attribution', () => {
   render(<TmdbAttribution />);
   expect(screen.getByAltText('The Movie Database')).toBeInTheDocument();
-  expect(screen.getByText(/not endorsed or certified by TMDB/i)).toBeInTheDocument();
+  expect(screen.getByText(/not endorsed, certified, or otherwise approved by TMDB/i)).toBeInTheDocument();
 });
