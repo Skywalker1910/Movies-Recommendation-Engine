@@ -34,7 +34,6 @@ New-user protocol: users from the validation and test splits who never appear in
 | **EASE + Mult-VAE + recency** | **0.373 (0.362 to 0.384)** | 0.88 |
 
 - The hybrid beats EASE + recency by 0.009 (0.005 to 0.013). Three training seeds gave 0.372 to 0.374.
-- A one-off check of Mult-VAE with recency, without EASE, gave 0.353, a little below EASE + recency; the gap was not tested for significance. The sum beats both.
 - The NumPy serving code reproduces the training-time score exactly (0.373).
 
 ### Limits

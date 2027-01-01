@@ -65,7 +65,7 @@ MovieLens ratings --> temporal split --> train, validation, and test Parquet fil
 | NeuMF staged v3 | 0.7992 | 0.6021 |
 | Calibrated NMF | 1.0937 | 0.8958 |
 
-These values use qualifying users with substantial training and validation histories. Later NeuMF scripts construct independent 200-user samples, so the rows are not a controlled paired comparison and are optimistic for cold-start and light users.
+These values use qualifying users with substantial training and validation histories. NeuMF v2, v3 and FunkSVD were scored on the same 200 users; NeuMF v1 and the memory-based methods used other draws, so those rows are not paired comparisons. All are optimistic for cold-start and light users.
 
 ### Ranking evaluation
 
