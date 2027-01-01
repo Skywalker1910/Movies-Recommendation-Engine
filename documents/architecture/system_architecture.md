@@ -220,11 +220,11 @@ Production uses `FLASK_ENV=production` and requires three distinct signing keys,
 
 | Task | How |
 |---|---|
-| Deploy | Merge to `main`. The deploy workflow starts only after CI succeeds for that push, fast-forwards the server's `main` checkout, runs `deploy/fetch-models.sh`, rebuilds the Compose stack, and prunes old images. It uses the `EC2_HOST`, `EC2_USER`, and `EC2_SSH_KEY` repository secrets. |
-| Set up a new server | `deploy/setup-ec2.sh`, then copy the data directories, create `backend/.env.production` from the example file, start the Compose stack, and obtain the certificate (below). |
+| Deploy | Merge to `main`. The deploy workflow starts only after CI succeeds for that push, fast-forwards the server's `main` checkout, runs `deploy/backup-db.sh` and `deploy/fetch-models.sh`, rebuilds the Compose stack, and prunes old images. A failed backup or model check stops the deploy with the old release still running. It uses the `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY`, and `HF_TOKEN` repository secrets; the last is a read-only Hugging Face token, needed only when a model file has to be downloaded. |
+| Set up a new server | `HF_TOKEN=<token> bash deploy/setup-ec2.sh`, then copy the data directories, create `backend/.env.production` from the example file, start the Compose stack, and obtain the certificate (below). |
 | Process | One gunicorn worker with four threads. The container healthcheck calls `/health`. |
-| Models | `deploy/models.sha256` lists the hybrid model and its checksum. The application downloads the pickle files from a pinned revision when they are missing and the directory is writable; the production mount is read-only. |
-| Database backup | `bash deploy/backup-db.sh` copies the database to `~/db-backups` and keeps 14 copies; `--install` adds a nightly timer. The copies stay on the same server. |
+| Models | One release of a private Hugging Face repository: `backend/models.revision` names the commit and `backend/models.sha256` the checksum of every served file. `/health` reports the start of the loaded hybrid file's checksum as `model`. The application downloads missing files from the same release when the directory is writable; the production mount is read-only. |
+| Database backup | Every deploy runs `bash deploy/backup-db.sh`, which copies the database to `~/db-backups` and keeps 14 copies; `--install` adds a nightly timer. The copies stay on the same server. |
 | Certificate | `sudo bash deploy/renew-cert.sh` obtains or renews the certificate and installs a renewal timer. The site pauses briefly while it runs, and the frontend container does not serve without a certificate. |
 | Monitoring | The `Uptime and certificate` workflow runs every six hours and fails if the health check fails, the recommender is in `fallback`, or the certificate expires within 14 days. |
 

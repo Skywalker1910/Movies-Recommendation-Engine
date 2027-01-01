@@ -63,8 +63,8 @@ Training writes the model, [hybrid_results.json](hybrid_results.json), and the l
 
 ```
 python scripts/train_hybrid.py --seeds 0 1 2     # needs PyTorch; minutes on a GPU
-python scripts/upload_models_hf.py --only hybrid_model.npz
-sha256sum models/hybrid_model.npz                # put the line in deploy/models.sha256
+python scripts/upload_models_hf.py --tag serving-YYYY-MM-DD
+git add backend/models.sha256 backend/models.revision
 ```
 
-Use `--only`: without it the script uploads every local model file and can overwrite newer published ones. On deploy, `deploy/fetch-models.sh` downloads the file and refuses one whose checksum differs, leaving any file already on the server in place. With no usable model file the application falls back to the content-and-popularity ranking, and `/health` reports `"recommender": "fallback"`.
+The upload puts every served file in one commit of the private model repository and writes that commit and the checksums into the two files. Merging them releases the model: on deploy, `deploy/fetch-models.sh` downloads whatever differs and stops the deploy if any file cannot be verified, so the server never runs a mix of versions. Check `model` in `/health` against `backend/models.sha256` afterwards. With no usable model file the application falls back to the content-and-popularity ranking, and `/health` reports `"recommender": "fallback"`.
