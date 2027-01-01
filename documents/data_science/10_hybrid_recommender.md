@@ -24,7 +24,7 @@ Settings: ratings of 4 or higher count as a like; co-liking is learned from 2010
 
 ## Evaluation
 
-New-user protocol: users from the validation and test splits who never appear in training give their first 5 liked films; the rest of their liked films are the target. 4,000 users, half to tune every choice, half to report. NDCG@10 with a 95% bootstrap interval, from [hybrid_results.json](hybrid_results.json).
+New-user protocol: users from the validation and test splits who never appear in training give their first 5 liked films; the rest of their liked films that the model knows are the target (likes of other films are left out of the score). 4,000 users, half to tune every choice, half to report. NDCG@10 with a 95% bootstrap interval, from [hybrid_results.json](hybrid_results.json).
 
 | Ranker | NDCG@10 | Hit@10 |
 |---|---|---|
@@ -34,7 +34,6 @@ New-user protocol: users from the validation and test splits who never appear in
 | **EASE + Mult-VAE + recency** | **0.373 (0.362 to 0.384)** | 0.88 |
 
 - The hybrid beats EASE + recency by 0.009 (0.005 to 0.013). Three training seeds gave 0.372 to 0.374.
-- Mult-VAE with recency but without EASE scored 0.353 in a one-off check, below EASE + recency. The two make different mistakes, so the sum beats both.
 - The NumPy serving code reproduces the training-time score exactly (0.373).
 
 ### Limits
