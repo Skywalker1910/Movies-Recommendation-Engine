@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { X, Star, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { moviesAPI } from '../api/api';
-import PosterImage from '../components/PosterImage';
+import { MIN_FAVOURITES, MAX_FAVOURITES } from '../content/favourites';
 import Brand from '../components/Brand';
+import FavouritePicker from '../components/FavouritePicker';
+import LanguagePicker from '../components/LanguagePicker';
 
 const GENRES = [
   'Action', 'Adventure', 'Animation', 'Comedy', 'Crime',
@@ -13,7 +13,7 @@ const GENRES = [
   'Thriller', 'War', 'Western',
 ];
 
-const STEPS = ['Account', 'Genres', 'Favourite Films', 'Preferences'];
+const STEPS = ['Account', 'Genres and Languages', 'Favourite Films', 'Preferences'];
 const TOTAL = STEPS.length;
 
 function StepDots({ step }) {
@@ -45,42 +45,20 @@ export default function RegisterPage() {
   const [account, setAccount] = useState({ firstName: '', lastName: '', email: '', password: '', confirm: '' });
   /* Step 2 */
   const [genres, setGenres] = useState([]);
+  const [languages, setLanguages] = useState(['en']); // empty means any
   /* Step 3 */
-  const [movieSearch, setMovieSearch] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
   const [favMovies, setFavMovies] = useState([]);
-  const [searching, setSearching] = useState(false);
   /* Step 4 */
   const [prefs, setPrefs] = useState({ includeWatched: false, watchingFrequency: 'weekly' });
 
-  /* Movie search debounce */
-  const doSearch = useCallback(async q => {
-    if (!q.trim()) { setSearchResults([]); return; }
-    setSearching(true);
-    try {
-      const res = await moviesAPI.search(q, 8);
-      setSearchResults(res.data);
-    } catch (_) {
-      setSearchResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }, []);
-
+  // Steps differ in height, so start each one, and then the dashboard, at the top.
   useEffect(() => {
-    const t = setTimeout(() => doSearch(movieSearch), 350);
-    return () => clearTimeout(t);
-  }, [movieSearch, doSearch]);
+    window.scrollTo(0, 0);
+    return () => window.scrollTo(0, 0);
+  }, [step]);
 
   const toggleGenre = g =>
     setGenres(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
-
-  const toggleMovie = movie => {
-    setFavMovies(prev => {
-      const has = prev.some(m => m.id === movie.id);
-      return has ? prev.filter(m => m.id !== movie.id) : [...prev, movie].slice(0, 5);
-    });
-  };
 
   const nextStep = () => {
     setError('');
@@ -103,14 +81,16 @@ export default function RegisterPage() {
         email:             account.email,
         password:          account.password,
         favoriteGenres:    genres,
+        preferredLanguages: languages,
         favoriteMovies:    favMovies.map(m => m.id),
         includeWatched:    prefs.includeWatched,
         watchingFrequency: prefs.watchingFrequency,
       });
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error || 'Registration failed.');
-      setStep(0);
+      const reason = err.response?.data?.error || 'Registration failed.';
+      setError(reason);
+      setStep(/favorite film/i.test(reason) ? 2 : 0);
     } finally {
       setLoading(false);
     }
@@ -118,7 +98,7 @@ export default function RegisterPage() {
 
   return (
     <div className="auth-bg page-enter">
-      <div className="auth-card" style={{ maxWidth: step === 2 ? 480 : 420 }}>
+      <div className="auth-card" style={{ maxWidth: step === 2 ? 560 : 420 }}>
         <div className="auth-logo"><Brand /></div>
         <StepDots step={step} />
 
@@ -172,12 +152,17 @@ export default function RegisterPage() {
             <div className="genre-grid">
               {GENRES.map(g => (
                 <button
-                  key={g} type="button"
+                  key={g} type="button" aria-pressed={genres.includes(g)}
                   className={`genre-chip ${genres.includes(g) ? 'selected' : ''}`}
                   onClick={() => toggleGenre(g)}
                 >{g}</button>
               ))}
             </div>
+            <h3 style={{ fontSize: 16, fontWeight: 700, margin: '24px 0 4px' }}>In which languages?</h3>
+            <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 12 }}>
+              We only recommend films made in the languages you pick here. You can change this later in your profile.
+            </p>
+            <LanguagePicker value={languages} onChange={setLanguages} />
           </>
         )}
 
@@ -186,63 +171,9 @@ export default function RegisterPage() {
           <>
             <h2 className="auth-title" style={{ marginBottom: 6 }}>Name some films you love</h2>
             <p style={{ fontSize: 14, color: 'var(--text-2)', marginBottom: 14 }}>
-              Search and select up to 5 movies. <span style={{ color: 'var(--red)' }}>{favMovies.length}/5 selected</span>
+              Choose {MIN_FAVOURITES} to {MAX_FAVOURITES}. The more you choose, the better your first recommendations.
             </p>
-            <input
-              className="input" placeholder="Search movies…"
-              value={movieSearch}
-              onChange={e => setMovieSearch(e.target.value)}
-              style={{ marginBottom: 8 }}
-            />
-            {searching && <p style={{ fontSize: 12, color: 'var(--text-2)', marginBottom: 6 }}>Searching…</p>}
-            {favMovies.length > 0 && (
-              <div style={{ marginBottom: 12 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-2)', marginBottom: 6, fontWeight: 600 }}>SELECTED</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {favMovies.map(m => (
-                    <button key={m.id} type="button"
-                      onClick={() => toggleMovie(m)}
-                      style={{ background: 'rgba(229,9,20,.2)', border: '1px solid var(--red)', borderRadius: 100, padding: '4px 12px', fontSize: 12, color: '#fff', cursor: 'pointer' }}
-                    >
-                      {m.title} <X size={12} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="movie-search-list">
-              {searchResults.map(movie => {
-                const selected = favMovies.some(m => m.id === movie.id);
-                return (
-                  <div
-                    key={movie.id}
-                    className={`movie-search-item ${selected ? 'selected' : ''}`}
-                    onClick={() => toggleMovie(movie)}
-                  >
-                    <PosterImage
-                      src={movie.poster_url}
-                      alt={`${movie.title} poster`}
-                      className="movie-search-thumb"
-                      fallback={(
-                        <div
-                          className="movie-search-thumb"
-                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 900, color: 'rgba(255,255,255,.2)' }}
-                          role="img"
-                          aria-label={`${movie.title} poster unavailable`}
-                        >
-                          {movie.title?.[0]}
-                        </div>
-                      )}
-                    />
-                    <div className="movie-search-info">
-                      <div className="movie-search-title">{movie.title}</div>
-                      <div className="movie-search-year">{movie.year} {movie.vote_average > 0 && <><span style={{ verticalAlign: 'middle' }}><Star size={11} /></span> {movie.vote_average.toFixed(1)}</>}</div>
-                    </div>
-                    {selected && <span style={{ color: 'var(--red)', fontWeight: 700 }}><Check size={16} /></span>}
-                  </div>
-                );
-              })}
-            </div>
+            <FavouritePicker selected={favMovies} onChange={setFavMovies} genres={genres} />
           </>
         )}
 
@@ -268,6 +199,11 @@ export default function RegisterPage() {
                   <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Re-recommend movies you have already seen</div>
                 </div>
               </label>
+              <p style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                To improve your recommendations we store the films you choose, watch, like and rate, and
+                which recommendations you were shown and opened. Your profile page explains all of it, and you
+                can delete your likes, ratings and history there.
+              </p>
             </div>
           </>
         )}
@@ -282,7 +218,7 @@ export default function RegisterPage() {
           <button
             type="button" className="btn btn-primary" style={{ flex: 1 }}
             onClick={step === TOTAL - 1 ? handleSubmit : nextStep}
-            disabled={loading}
+            disabled={loading || (step === 2 && favMovies.length < MIN_FAVOURITES)}
           >
             {loading ? 'Creating account…' : step === TOTAL - 1 ? 'Create Account' : 'Continue'}
           </button>

@@ -160,6 +160,44 @@ class HybridRankingTests(unittest.TestCase):
             taste.set_rating(user, 103, 5)
             self.assertEqual(order(), [101, 104, 102])
 
+    def test_any_language_at_sign_up_or_in_the_profile_removes_the_filter(self):
+        loaded = patch.object(ml_service, "_load", return_value=self.art)
+        loaded.start()
+        self.addCleanup(loaded.stop)
+        app = create_app("testing")
+        client = app.test_client()
+
+        def sign_up(email, **choice):
+            films = patch("app.auth.check_favorites", return_value=None)
+            with films:
+                response = client.post("/auth/register", json={
+                    "firstName": "A", "lastName": "B", "email": email,
+                    "password": "Password123!", "favoriteMovies": [100], **choice})
+            self.assertEqual(response.status_code, 201, response.json)
+            return {"Authorization": f"Bearer {response.json['token']}"}
+
+        def profile(me):
+            return client.get("/user/profile", headers=me).json["preferredLanguages"]
+
+        def films(me):
+            result = client.get("/movies/recommendations?section=recommended", headers=me).json
+            return {film["id"] for film in result}
+
+        with app.app_context():
+            anywhere = sign_up("any@example.com", preferredLanguages=[])
+            self.assertEqual(profile(anywhere), [])
+            self.assertEqual(films(anywhere), {101, 102, 103, 104})
+
+            english = sign_up("en@example.com", preferredLanguages=["en"])
+            self.assertEqual(films(english), {101, 103})
+            response = client.put("/user/profile", headers=english, json={"preferredLanguages": []})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(profile(english), [])
+            self.assertEqual(films(english), {101, 102, 103, 104})
+
+            # Older clients that send no choice still get the stored default.
+            self.assertEqual(profile(sign_up("old@example.com")), ["en"])
+
     def test_linked_accounts_and_unknown_films_do_not_use_the_hybrid(self):
         with patch.object(ml_service, "_hybrid_ranked") as hybrid, \
                 patch.object(ml_service, "_diversified_candidate_pool", return_value=[]), \
