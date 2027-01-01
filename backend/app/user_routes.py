@@ -3,12 +3,13 @@ User profile routes.
 
 GET  /user/profile           — Get current user data
 PUT  /user/profile           — Update name, genres, movies, preferences
-PUT  /user/password          — Change password (requires current password)
+PUT  /user/password          — Change password (requires current password); returns a new JWT
 POST /user/watch             — Add movie to watched list
 DELETE /user/watch/<tmdb_id> — Remove movie from watched list
 """
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
+from .auth import create_user_token
 from .extensions import db, bcrypt
 from .limits import password_change_limit
 from .models import User
@@ -88,7 +89,11 @@ def change_password():
     security.password_reset_required = False
     revoke_user_tokens(user)
     db.session.commit()
-    return jsonify({"message": "Password updated successfully"})
+    # Every session ends, including this one, so hand this device a new token.
+    return jsonify({
+        "message": "Password updated successfully",
+        "token": create_user_token(user),
+    })
 
 
 @user_bp.route("/watch", methods=["POST"])

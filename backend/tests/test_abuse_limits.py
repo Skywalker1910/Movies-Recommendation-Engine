@@ -180,7 +180,7 @@ class LogoutTests(unittest.TestCase):
         header = lambda token: {"Authorization": f"Bearer {token}"}
         self.assertEqual(client.get("/auth/me", headers=header(first)).status_code, 200)
         self.assertEqual(client.post("/auth/logout", headers=header(first)).status_code, 200)
-        self.assertEqual(client.get("/auth/me", headers=header(first)).status_code, 403)
+        self.assertEqual(client.get("/auth/me", headers=header(first)).status_code, 401)
         second = client.post("/auth/login", json=user).json["token"]
         self.assertEqual(client.get("/auth/me", headers=header(second)).status_code, 200)
 

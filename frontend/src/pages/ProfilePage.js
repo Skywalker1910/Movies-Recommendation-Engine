@@ -135,7 +135,7 @@ function MovieSearch({ onAdd, excludeIds }) {
 }
 
 export default function ProfilePage() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, changePassword } = useAuth();
 
   const [name, setName] = useState({
     firstName: user?.firstName ?? '',
@@ -187,7 +187,7 @@ export default function ProfilePage() {
   const [passwords, setPasswords] = useState({ current: '', newPass: '', confirm: '' });
   const pwSave = useSubmit(async () => {
     if (passwords.newPass !== passwords.confirm) throw new Error('Passwords do not match');
-    await userAPI.changePassword({ currentPassword: passwords.current, newPassword: passwords.newPass });
+    await changePassword({ currentPassword: passwords.current, newPassword: passwords.newPass });
     setPasswords({ current: '', newPass: '', confirm: '' });
   });
 

@@ -70,7 +70,8 @@ def create_app(env: str = "development") -> Flask:
 
     @jwt.revoked_token_loader
     def revoked_token(_header, _payload):
-        return jsonify({"error": "This session is no longer valid"}), 403
+        # 401, like an expired token: the web client answers it by signing out.
+        return jsonify({"error": "This session is no longer valid"}), 401
 
     # Register blueprints
     from .auth import auth_bp
