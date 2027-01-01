@@ -1,6 +1,6 @@
 # Data Science Research
 
-This section records the datasets, nine notebook stages, model evaluation, and limits of the experiments. The notebooks in `data_science/notebooks/` are the executable research source of truth. Start with the [model guide](models.md) for methods and scores, or the [historical retraining analysis](retraining_analysis.md) for earlier training plans.
+This section records the datasets, nine notebook stages, the serving hybrid, model evaluation, and limits of the experiments. The notebooks in `data_science/notebooks/` are the executable research source of truth. Start with the [model guide](models.md) for methods and scores, or the [historical retraining analysis](retraining_analysis.md) for earlier training plans.
 
 ## Study sequence
 
@@ -15,6 +15,8 @@ This section records the datasets, nine notebook stages, model evaluation, and l
 | `07_matrix_factorization.ipynb` | [Matrix factorization](07_matrix_factorization.md) | SVD, FunkSVD, and NMF |
 | `08_neural_network.ipynb` | [Neural collaborative filtering](08_neural_network.md) | NeuMF training and evaluation |
 | `09_hybrid_model.ipynb` | [Hybrid model](09_hybrid_model.md) | Coverage-aware model combination |
+
+The ranker the application serves to new users is trained by `scripts/train_hybrid.py`, not by a notebook: see [the serving hybrid](10_hybrid_recommender.md).
 
 ## Data flow
 
@@ -81,12 +83,23 @@ These values use qualifying users with substantial training and validation histo
 
 The hybrid values are not directly comparable with the qualifying-user values because the samples differ. The Ridge result is in-sample on the same 5,000 pairs used to fit it.
 
+### New-user ranking (serving hybrid)
+
+| Ranker | NDCG@10 | Hit Rate@10 |
+|---|---:|---:|
+| Most popular, all time | 0.230 | 0.71 |
+| Most popular since 2014 | 0.325 | 0.81 |
+| EASE + recency | 0.364 | 0.88 |
+| EASE + Mult-VAE + recency | 0.373 | 0.88 |
+
+Each user shows 5 liked films and the rest are the target; 2,000 users are reported. Intervals and settings are in [hybrid_results.json](hybrid_results.json). These values are not comparable with the tables above.
+
 ## Methodological constraints
 
 - Content precision uses genre overlap rather than human relevance judgments.
-- Most model comparisons use validation data rather than the final test partition.
-- The qualifying-user filter excludes sparse and new users.
+- Most notebook comparisons use validation data rather than the final test partition.
+- The qualifying-user filter excludes sparse and new users; only the serving hybrid's protocol measures new users.
 - Rating error does not measure diversity, novelty, calibration, or fairness.
-- The serving layer uses other signals when an artifact is unavailable or an account has no MovieLens mapping.
+- The serving layer ranks accounts without a MovieLens mapping with the serving hybrid, and uses other signals when that does not apply.
 
 These constraints are part of the findings and should be retained in any project report or presentation.

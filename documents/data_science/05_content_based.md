@@ -50,7 +50,7 @@ The separate sensitivity sweep used the first 200 sampled titles. Its code omits
 | Unigrams and bigrams, 30,000 features, sublinear TF | 0.6535 |
 | Unigrams and bigrams, 30,000 features, raw TF | 0.6255 |
 
-The Flask favorites path averages similarity from up to five usable favorite films. Its general recommendation path uses content as one normalized component. Neither path uses the notebook's 70/30 quality reranker. [Model guide](models.md#content-based-retrieval-tf-idf) explains the distinction.
+The Flask favorites path averages similarity from up to five usable favorite films. The blended recommendation path, used for linked accounts and when the serving hybrid does not apply, uses content as one normalized component. Neither path uses the notebook's 70/30 quality reranker. [Model guide](models.md#content-based-retrieval-tf-idf) explains the distinction.
 
 ## Artifacts
 
