@@ -34,7 +34,7 @@ Left joins preserve the TMDB catalog when an enrichment record is unavailable.
 The content representation combines:
 
 ```text
-overview + 2 x genres + 2 x director + top cast + keywords
+genres + director + top cast + keywords + overview
 ```
 
 Genre and director tokens are repeated to increase their influence in TF-IDF similarity.

@@ -10,8 +10,8 @@ Establish memory-based user and item collaborative-filtering baselines on the te
 
 | Property | Value |
 |---|---:|
-| Users | 226,277 |
-| Movies | 24,862 |
+| Users | 226,499 |
+| Movies | 24,844 |
 | Observed ratings | Approximately 20.7 million |
 | Density | 0.37 percent |
 | Sparse storage | Approximately 45.3 MB |

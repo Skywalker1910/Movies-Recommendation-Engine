@@ -32,14 +32,14 @@ The concatenated representation passes through a linear output and a scaled sigm
 
 The notebook experiment used all 20,720,316 training ratings on a CUDA-capable GPU. A 500,000-row validation sample was evaluated after each epoch. An earlier 2-million-row training sample overfit because most user embeddings received too few observations. The notebook also describes reducing the learning rate from an earlier 0.001 and increasing regularization, but does not record a controlled tuning grid.
 
-The best sampled validation RMSE was **0.9996 at epoch 3**, and that checkpoint was restored. On the separate 200 qualifying-user protocol shared with Notebooks 06 and 07, the result was:
+The best sampled validation RMSE was **0.9996 at epoch 3**, and that checkpoint was restored. On a separate sample of 200 users, drawn without the 50-training-rating rule that Notebooks 06 and 07 apply, the result was:
 
 | Model | RMSE | MAE |
 |---|---:|---:|
 | NeuMF | 1.0725 | 0.8078 |
 | FunkSVD reference | 0.7600 | 0.5627 |
 
-NeuMF did not outperform the simpler factorization model for established users. The 200-user result covers 14,956 predictions. It is useful negative evidence: additional model complexity did not compensate for the sparse, high-cardinality embedding problem under this training design.
+The two rows come from different users, so the gap between them does not show how much worse NeuMF is. The NeuMF result covers 14,956 predictions.
 
 ## Artifacts
 
