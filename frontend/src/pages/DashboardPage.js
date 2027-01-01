@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Sparkles, Play, Star, ChevronLeft, ChevronRight, Pause } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import MovieCard from '../components/MovieCard';
-import { SkeletonRow } from '../components/SkeletonCard';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Calendar, ChevronLeft, ChevronRight, Clapperboard, Flame, Heart, Info, Pause, Play,
+  SlidersHorizontal, Sparkles, Star, Tag,
+} from 'lucide-react';
+import AppShell from '../components/AppShell';
+import FilmRow from '../components/FilmRow';
+import { EmptyState } from '../components/ui';
 import { moviesAPI } from '../api/api';
-import { useAuth } from '../context/AuthContext';
 
 const SECTIONS = [
-  { section: 'recommended', title: 'Recommended for You',  accent: true },
-  { section: 'favorites',   title: 'Based on Your Favourites', accent: false },
-  { section: 'trending',    title: 'Trending Now',          accent: false },
+  { section: 'recommended', title: 'Recommended for you', icon: Sparkles, tone: 'gold' },
+  { section: 'favorites', title: 'Based on your favourites', icon: Heart, tone: 'red' },
+  { section: 'trending', title: 'Trending now', icon: Flame, tone: 'orange' },
 ];
 const HERO_LIMIT = 7;
 const HERO_INTERVAL_MS = 7000;
@@ -36,29 +38,8 @@ function useRecs(section) {
   return { data, loading };
 }
 
-function RecSection({ section, title, accent, results: { data, loading } }) {
-  return (
-    <div className="section">
-      <div className="section-hdr">
-        <h2 className="section-title">
-          {accent ? <><Sparkles size={16} style={{ verticalAlign: 'text-bottom' }} /> {title}</> : title}
-        </h2>
-      </div>
-      {loading
-        ? <SkeletonRow count={7} />
-        : data.length === 0
-          ? <p style={{ color: 'var(--text-2)', fontSize: 14 }}>Nothing to show yet — add some favourite films to your profile.</p>
-          : <div className="scroll-row">
-              {data.map((m, index) => <MovieCard key={m.id} movie={m} surface={section} position={index} />)}
-            </div>
-      }
-    </div>
-  );
-}
-
 export default function DashboardPage() {
-  const navigate    = useNavigate();
-  const { user }    = useAuth();
+  const navigate = useNavigate();
   const recommended = useRecs('recommended');
   const favorites = useRecs('favorites');
   const trending = useRecs('trending');
@@ -94,66 +75,68 @@ export default function DashboardPage() {
 
   useEffect(() => { setFailedArtwork([]); }, [featured?.id]);
 
-  return (
-    <div className="dashboard page-enter">
-      <Navbar />
+  const empty = (
+    <div className="panel">
+      <EmptyState icon={Clapperboard} title="Nothing to show yet"
+        action={<Link to="/profile#films" className="btn btn-secondary btn-sm">Add favourite films</Link>}>
+        Add some favourite films to your profile and this row fills up.
+      </EmptyState>
+    </div>
+  );
 
-      {/* ── Hero banner ── */}
-      <div className="hero" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+  return (
+    <AppShell theme="home">
+      {/* ── Featured films ── */}
+      <section className="hero" aria-label="Featured films"
+        onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
         onFocusCapture={() => setFocusWithin(true)}
         onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(false); }}>
         {artwork && <img className={`hero-art ${artwork === featured?.backdrop_url ? 'hero-art-backdrop' : 'hero-art-poster'}`}
           key={`${featured.id}-${artwork}`} src={artwork} alt="" onError={() => setFailedArtwork(previous => [...previous, artwork])} />}
         <div className="hero-grad" />
         <div className="hero-content" key={featured?.id || 'empty'}>
-          <div className="hero-badge">{recommended.data.length ? 'Picked for You' : 'Featured Film'}</div>
+          <p className="eyebrow"><Sparkles size={13} /> {recommended.data.length ? 'Picked for you' : 'Featured film'}</p>
           <h1 className="hero-title">{featured?.title ?? 'Your personalised cinema'}</h1>
-          <div className="hero-meta">
-            {featured?.year   && <span>{featured.year}</span>}
-            {featured?.vote_average > 0 && <span><Star size={14} /> {featured.vote_average.toFixed(1)}</span>}
-            {featured?.genres?.[0] && <span>{featured.genres[0]}</span>}
+          <div className="facts">
+            {featured?.vote_average > 0 && <span className="score"><Star size={14} fill="currentColor" /> {featured.vote_average.toFixed(1)}</span>}
+            {featured?.year   && <span><Calendar size={14} /> {featured.year}</span>}
+            {featured?.genres?.[0] && <span><Tag size={14} /> {featured.genres[0]}</span>}
           </div>
           {featured?.overview && <p className="hero-overview">{featured.overview}</p>}
           <div className="hero-actions">
             {featured && (
-              <button className="btn btn-primary" onClick={() => navigate(
+              <button type="button" className="btn btn-primary" onClick={() => navigate(
                 `/movie/${featured.id}`, { state: { surface: 'hero', position: heroIndex % slides.length } },
               )}>
-                <Play size={14} /> More Info
+                <Info size={16} /> More info
               </button>
             )}
-            <button className="btn btn-secondary" onClick={() => navigate('/profile')}>
-              My Preferences
+            <button type="button" className="btn btn-secondary" onClick={() => navigate('/profile#settings')}>
+              <SlidersHorizontal size={16} /> My preferences
             </button>
           </div>
         </div>
-        {slides.length > 1 && <div className="hero-controls" aria-label="Featured recommendations">
-          <button className="hero-control-button" type="button" aria-label="Previous featured movie"
-            onClick={() => setHeroIndex(index => (index - 1 + slides.length) % slides.length)}><ChevronLeft size={19} /></button>
+        {slides.length > 1 && <div className="hero-controls material" role="group" aria-label="Featured recommendations">
+          <button className="icon-btn" type="button" aria-label="Previous featured movie"
+            onClick={() => setHeroIndex(index => (index - 1 + slides.length) % slides.length)}><ChevronLeft size={18} /></button>
           <div className="hero-indicators">
             {slides.map((movie, index) => <button key={movie.id} type="button"
               className={`hero-indicator ${index === heroIndex % slides.length ? 'active' : ''}`}
               aria-label={`Show ${movie.title}`} aria-current={index === heroIndex % slides.length ? 'true' : undefined}
               onClick={() => setHeroIndex(index)} />)}
           </div>
-          <button className="hero-control-button" type="button" aria-label="Next featured movie"
-            onClick={() => setHeroIndex(index => (index + 1) % slides.length)}><ChevronRight size={19} /></button>
-          <button className={`hero-control-button ${paused ? 'active' : ''}`} type="button"
+          <button className="icon-btn" type="button" aria-label="Next featured movie"
+            onClick={() => setHeroIndex(index => (index + 1) % slides.length)}><ChevronRight size={18} /></button>
+          <button className="icon-btn" type="button"
             aria-label={paused ? 'Resume automatic rotation' : 'Pause automatic rotation'}
-            aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={16} /> : <Pause size={16} />}</button>
+            aria-pressed={paused} onClick={() => setPaused(value => !value)}>{paused ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}</button>
         </div>}
-      </div>
+      </section>
 
-      {/* ── Recommendation rows ── */}
-      <div className="dash-content">
-        {user?.firstName && (
-          <h2 style={{ fontSize: 15, color: 'var(--text-2)', marginBottom: 32 }}>
-            Welcome back, <strong style={{ color: 'var(--text)' }}>{user.firstName}</strong>
-          </h2>
-        )}
-        {SECTIONS.map(s => <RecSection key={s.section} {...s}
-          results={{ recommended, favorites, trending }[s.section]} />)}
-      </div>
-    </div>
+      {SECTIONS.map(({ section, ...row }) => {
+        const { data, loading } = { recommended, favorites, trending }[section];
+        return <FilmRow key={section} {...row} surface={section} films={data} loading={loading} empty={empty} />;
+      })}
+    </AppShell>
   );
 }

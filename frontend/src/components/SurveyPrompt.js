@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { Ban, Check, Clapperboard, Eye, EyeOff, Play, X, Zap } from 'lucide-react';
 import { tasteAPI } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import { announceBadges } from './BadgeToast';
@@ -24,15 +24,15 @@ export const requestRound = () => window.dispatchEvent(new Event('round-requeste
 
 function Film({ film }) {
   return (
-    <>
+    <span className="round-film">
       <PosterImage src={film.poster_thumb_url || film.poster_url} alt="" className="round-poster" loading="eager"
-        fallback={<span className="round-poster" aria-hidden="true">{film.title?.[0]}</span>} />
-      <span className="round-film">
+        fallback={<span className="round-poster card-poster-fallback" aria-hidden="true"><Clapperboard size={22} strokeWidth={1.5} /></span>} />
+      <span>
         <strong>{film.title}</strong>
         <small>{[film.year, film.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</small>
         {film.director && <small>By {film.director}</small>}
       </span>
-    </>
+    </span>
   );
 }
 
@@ -150,11 +150,12 @@ export default function SurveyPrompt() {
   const rated = answers.filter(entry => entry.rating).length;
 
   return (
-    <aside className="round" aria-label="Quick round"
+    <aside className="round material-panel" aria-label="Quick round" data-theme="taste"
       onKeyDown={event => { if (event.key === 'Escape') close(); }}>
       <div className="round-head">
+        <Zap size={18} className="tone-gold" />
         <strong>{stage === 'message' ? 'Quick round' : stage === 'done' ? 'Thanks for playing' : survey.title}</strong>
-        <button type="button" className="btn-icon" aria-label="Close this round" onClick={close}><X size={16} /></button>
+        <button type="button" className="icon-btn" aria-label="Close this round" onClick={close}><X size={16} /></button>
       </div>
 
       {stage === 'message' && <p role="status">{message}</p>}
@@ -162,37 +163,37 @@ export default function SurveyPrompt() {
       {stage === 'invite' && (
         <div role="status">
           <p>{survey.intro}</p>
-          <p className="round-small">Five questions, about half a minute. Your answers tune your recommendations.</p>
+          <p className="note-sm">Five questions, about half a minute. Your answers tune your recommendations.</p>
           <div className="round-actions">
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => begin(survey)}>Play</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => begin(survey)}><Play size={14} /> Play</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={close}>Not now</button>
-            <button type="button" className="round-link" onClick={stopAsking}>Do not ask again</button>
+            <button type="button" className="btn-link" onClick={stopAsking}>Do not ask again</button>
           </div>
         </div>
       )}
 
       {asking && (
-        <div className="round-steps" role="img" aria-label={`Question ${index + 1} of ${survey.items.length}`}>
+        <div className="steps" role="img" aria-label={`Question ${index + 1} of ${survey.items.length}`}>
           {survey.items.map((entry, i) => <span key={entry.position} className={i <= index ? 'on' : ''} />)}
         </div>
       )}
 
       {asking && !item.other && (
         <>
-          <div className="round-question"><Film film={item.film} /></div>
-          {item.extra && <p className="round-small">A wildcard, picked to match your taste.</p>}
+          <Film film={item.film} />
+          {item.extra && <p className="note-sm">A wildcard, picked to match your taste.</p>}
           {stage === 'question' ? (
             <div className="round-actions" role="group" aria-label={`Have you seen ${item.film.title}?`}>
-              <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={askRating}>Seen it</button>
-              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => answer('not_seen')}>Not seen</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => answer('not_interested')}>Not interested</button>
-              <button type="button" className="round-link" disabled={busy} onClick={() => answer('skipped')}>Skip</button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={askRating}><Eye size={14} /> Seen it</button>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => answer('not_seen')}><EyeOff size={14} /> Not seen</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => answer('not_interested')}><Ban size={14} /> Not interested</button>
+              <button type="button" className="btn-link" disabled={busy} onClick={() => answer('skipped')}>Skip</button>
             </div>
           ) : (
             <div className="round-rating">
               <p>How was it?</p>
               <StarRating value={null} disabled={busy} onRate={stars => answer('seen', stars)} />
-              <button type="button" className="round-link" disabled={busy} onClick={() => answer('seen')}>Seen it, but no rating</button>
+              <button type="button" className="btn-link" disabled={busy} onClick={() => answer('seen')}>Seen it, but no rating</button>
             </div>
           )}
         </>
@@ -200,13 +201,14 @@ export default function SurveyPrompt() {
 
       {asking && item.other && (
         <>
+          <p className="round-ask">Which did you prefer?</p>
           <div className="round-pair" role="group" aria-label="Which did you prefer?">
             <button type="button" disabled={busy} onClick={() => answer('first')}><Film film={item.film} /></button>
             <button type="button" disabled={busy} onClick={() => answer('second')}><Film film={item.other} /></button>
           </div>
           <div className="round-actions">
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => answer('tie')}>Equally good</button>
-            <button type="button" className="round-link" disabled={busy} onClick={() => answer('skipped')}>Skip</button>
+            <button type="button" className="btn-link" disabled={busy} onClick={() => answer('skipped')}>Skip</button>
           </div>
         </>
       )}
@@ -219,7 +221,7 @@ export default function SurveyPrompt() {
             Your recommendations take your answers into account from now on.
           </p>
           <div className="round-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={close}>Done</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={close}><Check size={14} /> Done</button>
           </div>
         </div>
       )}

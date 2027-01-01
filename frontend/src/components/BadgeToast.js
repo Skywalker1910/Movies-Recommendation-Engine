@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { Award, X } from 'lucide-react';
 import BadgeArt from './BadgeArt';
 
 const SHOWN_MS = 8000;
@@ -29,17 +29,17 @@ export default function BadgeToast() {
   return (
     <div className="badge-toast-area" role="status">
       {first && (
-        <div className="badge-toast">
+        <div className="badge-toast material-panel" data-theme="badges">
           <BadgeArt art={first.art} progress={first.target} target={first.target} earned size={56} />
           <div>
-            <div className="badge-toast-label">Badge earned</div>
+            <p className="eyebrow"><Award size={13} /> Badge earned</p>
             <strong>{first.name}</strong>
-            <div className="badge-toast-more">
+            <p className="note-sm">
               {badges.length > 1 && `and ${badges.length - 1} more · `}
-              <Link to="/profile" onClick={() => setBadges([])}>See your badges</Link>
-            </div>
+              <Link to="/profile#badges" onClick={() => setBadges([])}>See your badges</Link>
+            </p>
           </div>
-          <button type="button" className="btn-icon" aria-label="Close" onClick={() => setBadges([])}><X size={16} /></button>
+          <button type="button" className="icon-btn" aria-label="Close" onClick={() => setBadges([])}><X size={16} /></button>
         </div>
       )}
     </div>

@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
-import { Star, Film } from 'lucide-react';
-import Navbar from '../components/Navbar';
-import MovieCard from '../components/MovieCard';
+import {
+  AlignLeft, ArrowLeft, Calendar, Clapperboard, Clock, Megaphone, SearchX, Sparkles, Star,
+  ThumbsUp, Users,
+} from 'lucide-react';
+import AppShell from '../components/AppShell';
 import FilmActions from '../components/FilmActions';
+import FilmRow from '../components/FilmRow';
+import { fallbackGradient } from '../components/MovieCard';
 import PosterImage from '../components/PosterImage';
-import { SkeletonRow } from '../components/SkeletonCard';
+import { Card, EmptyState } from '../components/ui';
 import { moviesAPI, tasteAPI } from '../api/api';
 
 export default function MovieDetailsPage() {
@@ -44,120 +48,79 @@ export default function MovieDetailsPage() {
   }, [id, surface, position, recorded, location.pathname, navigate]);
 
   if (loading) return (
-    <div style={{ paddingTop: 64 }}>
-      <Navbar />
-      <div style={{ height: 480, background: 'var(--bg-2)' }} className="skeleton" />
-    </div>
+    <AppShell theme="film"><div className="film-hero skeleton" role="status" aria-label="Loading film" /></AppShell>
   );
 
   if (!movie) return (
-    <div style={{ paddingTop: 80, textAlign: 'center' }}>
-      <Navbar />
-      <div className="empty-state">
-        <div className="empty-state-icon"><Film size={48} /></div>
-        <div className="empty-state-title">Movie not found</div>
-        <button className="btn btn-outline" style={{ marginTop: 16 }} onClick={() => navigate(-1)}>Go back</button>
+    <AppShell theme="film">
+      <div className="panel">
+        <EmptyState icon={SearchX} title="Movie not found" as="h1" action={(
+          <button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}><ArrowLeft size={16} /> Go back</button>
+        )} />
       </div>
-    </div>
+    </AppShell>
   );
 
   return (
-    <div className="details page-enter">
-      <Navbar />
-
-      {/* ── Backdrop hero ── */}
-      <div className="details-hero">
-        <div
-          className="details-hero-bg"
-          style={{
-            backgroundImage: movie.backdrop_url ? `url(${movie.backdrop_url})` : 'none',
-            background: !movie.backdrop_url ? 'linear-gradient(135deg,#1a0a1e,#0d0d20)' : undefined,
-          }}
-        />
-        <div className="details-hero-grad" />
-        <div className="details-hero-content">
-          <h1 style={{ fontSize: 'clamp(24px, 4vw, 48px)', fontWeight: 900 }}>{movie.title}</h1>
-          {movie.tagline && <p style={{ fontStyle: 'italic', color: 'var(--text-2)', marginTop: 6 }}>{movie.tagline}</p>}
-        </div>
-      </div>
-
-      {/* ── Main content ── */}
-      <div className="details-body">
-        {/* Poster */}
-        <div>
+    <AppShell theme="film">
+      <section className="film-hero" aria-label={movie.title}>
+        <PosterImage src={movie.backdrop_url} alt="" className="film-hero-art" loading="eager" fallback={(
+          <PosterImage src={movie.poster_url} alt="" className="film-hero-art soft" loading="eager"
+            fallback={<div className="film-hero-art" style={{ background: fallbackGradient(movie) }} />} />
+        )} />
+        <div className="film-hero-grad" />
+        <div className="film-hero-body">
           <PosterImage
             src={movie.poster_url}
             alt={`${movie.title} poster`}
-            className="details-poster"
+            className="film-poster"
             loading="eager"
             fallback={(
-              <div
-                className="details-poster-fb"
-                role="img"
-                aria-label={`${movie.title} poster unavailable`}
-              >
-                {movie.title?.[0]}
+              <div className="film-poster card-poster-fallback" style={{ background: fallbackGradient(movie) }}
+                role="img" aria-label={`${movie.title} poster unavailable`}>
+                <Clapperboard size={34} strokeWidth={1.4} />
               </div>
             )}
           />
-        </div>
-
-        {/* Info */}
-        <div>
-          <div className="details-meta-row">
-            {movie.vote_average > 0 && <span className="details-rating"><Star size={14} /> {movie.vote_average.toFixed(1)}</span>}
-            {movie.year        && <span>{movie.year}</span>}
-            {movie.runtime     && <span>{movie.runtime} min</span>}
-            {movie.vote_count  > 0 && <span>{movie.vote_count.toLocaleString()} ratings</span>}
+          <div>
+            <h1>{movie.title}</h1>
+            {movie.tagline && <p className="film-tagline">{movie.tagline}</p>}
+            <div className="facts">
+              {movie.vote_average > 0 && <span className="score"><Star size={14} fill="currentColor" /> {movie.vote_average.toFixed(1)}</span>}
+              {movie.year        && <span><Calendar size={14} /> {movie.year}</span>}
+              {movie.runtime     && <span><Clock size={14} /> {movie.runtime} min</span>}
+              {movie.vote_count  > 0 && <span><Users size={14} /> {movie.vote_count.toLocaleString()} ratings</span>}
+            </div>
+            {movie.genres?.length > 0 && (
+              <ul className="chips" aria-label="Genres">
+                {movie.genres.map(genre => <li key={genre} className="pill">{genre}</li>)}
+              </ul>
+            )}
           </div>
+        </div>
+      </section>
 
-          {movie.genres?.length > 0 && (
-            <div className="details-section">
-              <div className="details-section-label">Genres</div>
-              <div className="details-genre-chips">
-                {movie.genres.map(g => <span key={g} className="details-genre-chip">{g}</span>)}
-              </div>
-            </div>
+      <div className="cols film-body">
+        <Card title="About the film" icon={AlignLeft}>
+          <p className="film-overview">{movie.overview || 'We have no description of this film.'}</p>
+          {(movie.director || movie.cast?.length > 0) && (
+            <dl className="film-people">
+              {movie.director && (
+                <div><dt><Megaphone size={14} /> Director</dt><dd><span className="pill">{movie.director}</span></dd></div>
+              )}
+              {movie.cast?.length > 0 && (
+                <div><dt><Users size={14} /> Cast</dt><dd>{movie.cast.map(name => <span key={name} className="pill">{name}</span>)}</dd></div>
+              )}
+            </dl>
           )}
-
-          {movie.overview && (
-            <p className="details-overview">{movie.overview}</p>
-          )}
-
+        </Card>
+        <Card title="Your take" icon={ThumbsUp}>
           <FilmActions movieId={Number(id)} where={{ surface, position }} />
-
-          {movie.director && (
-            <div className="details-section">
-              <div className="details-section-label">Director</div>
-              <span className="cast-chip">{movie.director}</span>
-            </div>
-          )}
-
-          {movie.cast?.length > 0 && (
-            <div className="details-section">
-              <div className="details-section-label">Cast</div>
-              <div className="cast-chips">
-                {movie.cast.map(c => <span key={c} className="cast-chip">{c}</span>)}
-              </div>
-            </div>
-          )}
-        </div>
+        </Card>
       </div>
 
-      {/* ── Similar movies ── */}
-      <div style={{ padding: '0 48px 60px' }}>
-        <div className="section-hdr" style={{ marginBottom: 14 }}>
-          <h2 className="section-title">Similar Films</h2>
-        </div>
-        {simLoading
-          ? <SkeletonRow count={6} />
-          : similar.length === 0
-            ? <p style={{ color: 'var(--text-2)', fontSize: 14 }}>No similar films found.</p>
-            : <div className="scroll-row">
-                {similar.map((m, index) => <MovieCard key={m.id} movie={m} surface="similar" position={index} />)}
-              </div>
-        }
-      </div>
-    </div>
+      <FilmRow title="Similar films" icon={Sparkles} tone="gold" surface="similar" films={similar} loading={simLoading}
+        empty={<p className="note">No similar films found.</p>} />
+    </AppShell>
   );
 }

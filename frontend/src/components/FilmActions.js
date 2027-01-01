@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Ban, Check, Heart } from 'lucide-react';
+import { Ban, Bookmark, Check, Eye, Heart, Star } from 'lucide-react';
 import { tasteAPI, userAPI } from '../api/api';
 import { useAuth } from '../context/AuthContext';
 import { announceBadges } from './BadgeToast';
@@ -61,32 +61,31 @@ export default function FilmActions({ movieId, where }) {
   };
 
   return (
-    <div className="film-actions">
-      <div className="details-actions">
-        <button className={`btn ${watched ? 'btn-outline' : 'btn-primary'}`} disabled={busy}
+    <div>
+      <div className="film-buttons">
+        <button type="button" className={`btn ${watched ? 'btn-secondary' : 'btn-primary'}`} disabled={busy}
           onClick={toggleWatched}>
-          {watched ? <><Check size={14} /> Watched — Remove</> : 'Mark as Watched'}
+          {watched ? <><Check size={16} /> Watched — Remove</> : <><Eye size={16} /> Mark as watched</>}
         </button>
-        <button className={`btn btn-outline btn-like ${state.liked ? 'on' : ''}`} disabled={busy}
-          aria-pressed={state.liked}
+        <button type="button" className="btn btn-secondary" disabled={busy} aria-pressed={state.liked}
           onClick={() => say({ liked: !state.liked },
             state.liked ? 'Like removed' : 'Liked. You will see more films like this')}>
           <Heart size={16} fill={state.liked ? 'currentColor' : 'none'} /> {state.liked ? 'Liked' : 'Like'}
         </button>
-        <button className="btn btn-ghost" disabled={busy} aria-pressed={state.notInterested}
+        <button type="button" className="btn btn-ghost" disabled={busy} aria-pressed={state.notInterested}
           onClick={() => say({ notInterested: !state.notInterested },
             state.notInterested ? 'It may be recommended again' : 'It will not be recommended again')}>
-          <Ban size={15} /> {state.notInterested ? 'Not interested — Undo' : 'Not interested'}
+          <Ban size={16} /> {state.notInterested ? 'Not interested — Undo' : 'Not interested'}
         </button>
       </div>
       <div className="film-rating">
-        <span className="details-section-label">Your rating</span>
+        <span><Star size={14} /> Your rating</span>
         <StarRating value={state.rating} disabled={busy}
           onRate={rating => say({ rating }, rating === null ? 'Rating removed'
             : rating <= 2 ? 'Rated. It will not count as a film you like' : 'Rated and marked as watched')} />
       </div>
-      {state.favorite && <p className="film-note">One of your favourites.</p>}
-      <p className="film-note" role="status">{message}</p>
+      <p className="film-note note" role="status">{message}</p>
+      {state.favorite && <p className="pill"><Bookmark size={12} /> One of your favourites</p>}
     </div>
   );
 }
