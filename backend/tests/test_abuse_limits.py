@@ -93,7 +93,8 @@ class RateLimitTests(unittest.TestCase):
 
     def test_successful_logins_do_not_count(self):
         user = {"firstName": "A", "lastName": "B", "email": "ok@example.com",
-                "password": "Password123!"}
+                "password": "Password123!",
+                "favoriteMovies": [862, 603, 155, 550, 13]}
         self.assertEqual(self.client.post("/auth/register", json=user).status_code, 201)
         codes = {self.client.post("/auth/login", json=user).status_code for _ in range(15)}
         self.assertEqual(codes, {200})
@@ -175,7 +176,8 @@ class LogoutTests(unittest.TestCase):
     def test_logout_ends_the_session_and_a_new_login_works(self):
         client = create_app("testing").test_client()
         user = {"firstName": "A", "lastName": "B", "email": "out@example.com",
-                "password": "Password123!"}
+                "password": "Password123!",
+                "favoriteMovies": [862, 603, 155, 550, 13]}
         first = client.post("/auth/register", json=user).json["token"]
         header = lambda token: {"Authorization": f"Bearer {token}"}
         self.assertEqual(client.get("/auth/me", headers=header(first)).status_code, 200)

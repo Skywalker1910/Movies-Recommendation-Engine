@@ -5,7 +5,8 @@ import unittest
 from app import create_app
 
 USER = {"firstName": "A", "lastName": "B", "email": "change@example.com",
-        "password": "Password123!"}
+        "password": "Password123!",
+        "favoriteMovies": [862, 603, 155, 550, 13]}
 
 
 def _auth(token):

@@ -46,7 +46,7 @@ class AdminRouteTests(unittest.TestCase):
             "email": email,
             "password": "Password123!",
             "favoriteGenres": ["Drama"],
-            "favoriteMovies": [550],
+            "favoriteMovies": [862, 603, 155, 550, 13],
         })
         self.assertEqual(response.status_code, 201)
         return response.get_json()
