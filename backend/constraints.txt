@@ -1,5 +1,5 @@
 # Exact versions of everything requirements.txt installs, taken from a passing CI run.
-# Dependabot proposes updates; CI tests them.
+# To update, change a version here and let CI test it.
 PyJWT==2.15.1
 anyio==4.17.0
 bcrypt==5.1.0

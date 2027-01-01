@@ -2,6 +2,8 @@
 
 This planning note predates the saved v3 experiments. Its expected improvements are hypotheses, not measured results. The root `models/` directory currently contains the 30-epoch FunkSVD and v2 NeuMF artifacts; `models/v3/` contains separate staged experiments. For verified settings and metrics, see [the model guide](models.md) and the saved evaluation files.
 
+Since then, NeuMF has been removed from serving and new users are ranked by the [EASE + Mult-VAE hybrid](10_hybrid_recommender.md).
+
 ## State at the time of the plan (after v2 NeuMF)
 
 | Model | RMSE | MAE | NDCG@10 | Hit@10 | Status |
