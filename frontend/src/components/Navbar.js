@@ -1,83 +1,105 @@
-import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Award, ChevronDown, Clapperboard, House, LogOut, Popcorn, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Brand from './Brand';
 
-export default function Navbar() {
-  const { user, logout } = useAuth();
-  const navigate          = useNavigate();
-  const [solid, setSolid] = useState(false);
-  const [menu,  setMenu]  = useState(false);
+// The profile has one route; the hash picks which part of it is shown.
+const SECTIONS = [
+  { to: '/dashboard', label: 'Home', icon: House, tone: 'red' },
+  { to: '/profile', label: 'Taste', icon: Popcorn, tone: 'purple' },
+  { to: '/profile#badges', label: 'Badges', icon: Award, tone: 'gold' },
+  { to: '/profile#films', label: 'Films', icon: Clapperboard, tone: 'blue' },
+  { to: '/profile#settings', label: 'Settings', icon: Settings, tone: 'orange' },
+];
+
+function greeting(hour) {
+  if (hour < 5) return 'Still up';
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function Sections({ className }) {
+  const { pathname, hash } = useLocation();
+  return SECTIONS.map(({ to, label, icon: Icon, tone }) => {
+    const current = to === pathname + hash;
+    return (
+      <Link key={to} to={to} className={className} aria-current={current ? 'page' : undefined}>
+        <Icon size={21} strokeWidth={1.9} className={current ? `tone-${tone}` : undefined} />
+        <span>{label}</span>
+      </Link>
+    );
+  });
+}
+
+function AccountMenu({ user, onSignOut }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const toggle = useRef(null);
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  const initials = `${user?.firstName?.[0] ?? ''}${user?.lastName?.[0] ?? ''}`.toUpperCase() || '?';
 
   useEffect(() => {
-    const onScroll = () => setSolid(window.scrollY > 20);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    if (!open) return undefined;
+    const onPointer = event => { if (!box.current?.contains(event.target)) setOpen(false); };
+    const onKey = event => { if (event.key === 'Escape') { setOpen(false); toggle.current?.focus(); } };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
-  const handleLogout = () => {
+  return (
+    <div className="account" ref={box}>
+      <button type="button" ref={toggle} className="account-toggle" aria-expanded={open}
+        aria-label={name ? `Account menu for ${name}` : 'Account menu'} onClick={() => setOpen(value => !value)}>
+        <span className="nav-avatar" aria-hidden="true">{initials}</span>
+        <span className="account-name">{user?.firstName}</span>
+        <ChevronDown size={15} />
+      </button>
+      {open && (
+        <div className="account-menu material-panel">
+          <div className="account-who"><strong>{name}</strong><small>{user?.email}</small></div>
+          <Link to="/profile#settings" onClick={() => setOpen(false)}><Settings size={16} /> Settings</Link>
+          <button type="button" onClick={onSignOut}><LogOut size={16} /> Sign out</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Side rail on wide screens, tab bar on phones, and the bar above the page on both. */
+export default function Navbar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const now = new Date();
+
+  const signOut = () => {
     logout();
     navigate('/');
   };
 
-  const initials = user
-    ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
-    : '?';
-
   return (
-    <nav className={`nav ${solid ? 'solid' : ''}`}>
-      <Link to="/dashboard" className="nav-logo"><Brand /></Link>
+    <>
+      <nav className="rail material" aria-label="Main">
+        <Link to="/dashboard" className="rail-brand" aria-label="MRE home"><Brand markOnly /></Link>
+        <div className="rail-links"><Sections className="rail-link" /></div>
+        <button type="button" className="rail-link" onClick={signOut}><LogOut size={21} strokeWidth={1.9} /><span>Sign out</span></button>
+      </nav>
 
-      <div className="nav-links">
-        <NavLink to="/dashboard" className={({ isActive }) => `nav-link nav-link-main ${isActive ? 'active' : ''}`}>
-          Home
-        </NavLink>
-        <NavLink to="/profile" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-          Profile
-        </NavLink>
-      </div>
-
-      <div className="nav-user">
-        <div
-          className="nav-avatar"
-          onClick={() => setMenu(m => !m)}
-          title={user ? `${user.firstName} ${user.lastName}` : ''}
-        >
-          {initials}
+      <header className="topbar material">
+        <Link to="/dashboard" className="topbar-brand" aria-label="MRE home"><Brand markOnly /></Link>
+        <div className="topbar-hello">
+          <p>{greeting(now.getHours())}{user?.firstName ? `, ${user.firstName}` : ''}</p>
+          <small>{now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</small>
         </div>
+        <AccountMenu user={user} onSignOut={signOut} />
+      </header>
 
-        {menu && (
-          <div style={{
-            position: 'absolute', top: 64, right: 48, background: 'var(--bg-2)',
-            border: '1px solid var(--border)', borderRadius: 'var(--r-lg)',
-            padding: '8px 0', minWidth: 160, zIndex: 200,
-            boxShadow: 'var(--shadow-lg)',
-          }}>
-            <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border)' }}>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{user?.firstName} {user?.lastName}</div>
-              <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{user?.email}</div>
-            </div>
-            <Link to="/profile" onClick={() => setMenu(false)}
-              style={{ display: 'block', padding: '10px 16px', fontSize: 14, color: 'var(--text-2)', transition: 'all .2s' }}
-              onMouseEnter={e => e.target.style.background = 'var(--bg-3)'}
-              onMouseLeave={e => e.target.style.background = 'transparent'}
-            >
-              Settings
-            </Link>
-            <button onClick={handleLogout} style={{
-              display: 'block', width: '100%', textAlign: 'left',
-              padding: '10px 16px', fontSize: 14, color: '#ff7070',
-              background: 'transparent', border: 'none', cursor: 'pointer',
-              transition: 'all .2s',
-            }}
-              onMouseEnter={e => e.target.style.background = 'var(--bg-3)'}
-              onMouseLeave={e => e.target.style.background = 'transparent'}
-            >
-              Sign Out
-            </button>
-          </div>
-        )}
-      </div>
-    </nav>
+      <nav className="tabbar material" aria-label="Main"><Sections className="tab" /></nav>
+    </>
   );
 }

@@ -1,9 +1,9 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Star } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clapperboard, Star } from 'lucide-react';
 import PosterImage from './PosterImage';
 
-// Genre → hue for gradient fallback cards
+// Hue and saturation of the card shown when a film has no poster.
 const GENRE_COLORS = {
   Action: [0, 70], Adventure: [30, 65], Animation: [180, 60], Comedy: [50, 55],
   Crime: [260, 40], Documentary: [200, 50], Drama: [220, 45], Family: [140, 55],
@@ -12,67 +12,37 @@ const GENRE_COLORS = {
   Thriller: [240, 45], War: [15, 40], Western: [25, 50],
 };
 
-function getFallbackGradient(movie) {
-  const genre = (movie.genres || [])[0];
-  const [hue, sat] = GENRE_COLORS[genre] || [220, 40];
-  return `linear-gradient(160deg, hsl(${hue},${sat}%,18%) 0%, hsl(${hue + 30},${sat - 10}%,10%) 100%)`;
+export function fallbackGradient(movie) {
+  const [hue, saturation] = GENRE_COLORS[movie.genres?.[0]] || [220, 40];
+  return `linear-gradient(160deg, hsl(${hue},${saturation - 15}%,22%) 0%, hsl(${hue + 30},${saturation - 20}%,9%) 100%)`;
 }
 
 /** `surface` and `position` name the list this card is in; the film page passes them on. */
 export default function MovieCard({ movie, surface, position }) {
-  const navigate = useNavigate();
-
   if (!movie) return null;
-
-  const initial = (movie.title || '?')[0].toUpperCase();
-
   return (
-    <div className="card" onClick={() => navigate(
-      `/movie/${movie.id}`, surface ? { state: { surface, position } } : undefined,
-    )}>
-      <PosterImage
-        src={movie.poster_thumb_url || movie.poster_url}
-        alt={`${movie.title} poster`}
-        className="card-poster"
-        fallback={(
-          <div
-            className="card-poster-fallback"
-            style={{ background: getFallbackGradient(movie) }}
-            role="img"
-            aria-label={`${movie.title} poster unavailable`}
-          >
-            <span className="fallback-initial">{initial}</span>
-            <div className="fallback-info">
-              <div className="fallback-title">{movie.title}</div>
-              {movie.year && <div className="fallback-year">{movie.year}</div>}
-              {movie.vote_average > 0 && (
-                <div className="fallback-rating"><Star size={12} /> {movie.vote_average.toFixed(1)}</div>
-              )}
+    <Link className="card" to={`/movie/${movie.id}`} state={surface ? { surface, position } : undefined}>
+      <div className="card-art">
+        <PosterImage src={movie.poster_thumb_url || movie.poster_url} alt="" className="card-poster"
+          fallback={(
+            <div className="card-poster card-poster-fallback" style={{ background: fallbackGradient(movie) }}>
+              <Clapperboard size={34} strokeWidth={1.4} />
             </div>
+          )} />
+        {movie.genres?.length > 0 && (
+          <div className="card-tags" aria-hidden="true">
+            {movie.genres.slice(0, 2).map(genre => <span key={genre}>{genre}</span>)}
           </div>
         )}
-      />
-
-      {/* Hover overlay */}
-      <div className="card-overlay">
-        <div className="card-overlay-title">{movie.title}</div>
-        <div className="card-overlay-tags">
-          {(movie.genres || []).slice(0, 2).map(g => (
-            <span key={g} className="card-tag">{g}</span>
-          ))}
-        </div>
       </div>
-
-      <div className="card-body">
-        <div className="card-title">{movie.title}</div>
-        <div className="card-meta">
-          {movie.vote_average > 0 && (
-            <span className="card-rating"><Star size={12} /> {movie.vote_average.toFixed(1)}</span>
-          )}
-          {movie.year && <span>{movie.year}</span>}
-        </div>
-        {movie.reason && <div className="card-reason">{movie.reason}</div>}
+      <div className="card-title">{movie.title}</div>
+      <div className="card-meta">
+        {movie.vote_average > 0 && (
+          <span className="score"><Star size={12} fill="currentColor" /> {movie.vote_average.toFixed(1)}</span>
+        )}
+        {movie.year && <span>{movie.year}</span>}
       </div>
-    </div>
+      {movie.reason && <div className="card-reason">{movie.reason}</div>}
+    </Link>
   );
 }

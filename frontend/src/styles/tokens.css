@@ -1,0 +1,117 @@
+/* Design tokens, following the system of Neural Log: a true black ground, neutral
+   greys for depth, frosted chrome, large tight headings with small quiet labels,
+   and one soft accent per section. */
+
+/* Inter, self-hosted: the CSP allows no font host. Licence in fonts/OFL.txt. */
+@font-face {
+  font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url('../fonts/inter-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: depth comes from the surface, not from shadows. */
+  --base: #000;
+  --card: #1d1d1f;
+  --raised: #2c2c2e;
+  --overlay: #3a3a3c;
+  --line: #2a2a2c;
+  --line-strong: #48484a;
+
+  /* Text, all at least 4.5:1 on --card. */
+  --ink: #f5f5f7;
+  --ink-muted: #a1a1a6;
+  --ink-subtle: #8e8e93;
+
+  /* Brand red, for the public pages. --brand-ink is for text and small icons,
+     --brand-fill goes under white text. */
+  --brand-ink: #ff6f74;
+  --brand-fill: #d5373d;
+  --brand-fill-hover: #c02e34;
+
+  /* Identity of a section or a number. Always on an icon or a bar, never on chrome. */
+  --red: #f0595e;
+  --orange: #f7803a;
+  --gold: #e0a93b;
+  --green: #3dbe72;
+  --teal: #38bec9;
+  --blue: #7c97fb;
+  --purple: #b585f3;
+
+  --success: #3dbe72;
+  --danger: #ff7a7f;
+
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Inter Variable',
+    'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+
+  /* Headings are big, tight and heavy; labels small and quiet; little in between. */
+  --text-display: clamp(2.5rem, 6.4vw, 4.75rem);
+  --text-hero: clamp(1.75rem, 4vw, 3rem);
+  --text-heading: clamp(1.625rem, 2.6vw, 2.125rem);
+  --text-section: 1.0625rem;
+  --text-body: 0.9375rem;
+  --text-label: 0.8125rem;
+  --text-meta: 0.75rem;
+  --text-caption: 0.6875rem;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-pill: 980px;
+
+  --shadow-raised: 0 8px 28px rgb(0 0 0 / .5);
+  --shadow-overlay: 0 24px 64px rgb(0 0 0 / .65);
+
+  --ease: cubic-bezier(.28, .11, .32, 1);
+  --fast: 200ms var(--ease);
+
+  --rail: 88px;
+  --bar: 64px;
+  --tabs: 60px;
+  --gutter: clamp(16px, 2.6vw, 32px);
+
+  --z-chrome: 100;
+  --z-round: 150;
+  --z-toast: 160;
+  --z-menu: 200;
+}
+
+/* One accent per section: buttons, chips, meters and field focus follow it. */
+:root, [data-theme] {
+  --accent-rgb: 227 169 155;
+  --on-accent: #201c19;
+}
+[data-theme='film'] { --accent-rgb: 220 170 126; }
+[data-theme='taste'] { --accent-rgb: 190 173 219; }
+[data-theme='badges'] { --accent-rgb: 213 189 134; }
+[data-theme='films'], [data-theme='admin'] { --accent-rgb: 158 183 206; }
+[data-theme='settings'] { --accent-rgb: 208 170 151; }
+[data-theme='public'] { --accent-rgb: 255 111 116; }
+:root, [data-theme] {
+  --accent: rgb(var(--accent-rgb));
+  --accent-fill: var(--accent);
+  --accent-fill-hover: rgb(var(--accent-rgb) / .86);
+}
+[data-theme='public'] {
+  --accent-fill: var(--brand-fill);
+  --accent-fill-hover: var(--brand-fill-hover);
+  --on-accent: #fff;
+}
+
+.tone-red { color: var(--red); }
+.tone-orange { color: var(--orange); }
+.tone-gold { color: var(--gold); }
+.tone-green { color: var(--green); }
+.tone-teal { color: var(--teal); }
+.tone-blue { color: var(--blue); }
+.tone-purple { color: var(--purple); }
+.tone-muted { color: var(--ink-subtle); }
+.tone-accent { color: var(--accent); }

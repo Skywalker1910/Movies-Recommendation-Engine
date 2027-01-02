@@ -1,35 +1,46 @@
 import React, { useState, useEffect } from 'react';
-import { Check, X, Search } from 'lucide-react';
-import Navbar from '../components/Navbar';
+import { useLocation } from 'react-router-dom';
+import {
+  Award, Bookmark, ChevronLeft, ChevronRight, Clapperboard, Eye, KeyRound, Languages,
+  LoaderCircle, Popcorn, Settings, SlidersHorizontal, Star, Tags, UserRound, X,
+} from 'lucide-react';
+import AppShell from '../components/AppShell';
 import { useAuth } from '../context/AuthContext';
 import { userAPI, moviesAPI } from '../api/api';
 import useMovieSearch from '../hooks/useMovieSearch';
 import { MIN_FAVOURITES, MAX_FAVOURITES } from '../content/favourites';
+import { GENRES } from '../content/genres';
 import LanguagePicker from '../components/LanguagePicker';
+import PosterImage from '../components/PosterImage';
 import TasteProfile from '../components/TasteProfile';
+import {
+  Card, CheckRow, Chips, EmptyState, Field, PageHeader, SaveRow, SearchInput,
+} from '../components/ui';
 
-const GENRES = [
-  'Action', 'Adventure', 'Animation', 'Comedy', 'Crime', 'Documentary',
-  'Drama', 'Family', 'Fantasy', 'History', 'Horror', 'Music', 'Mystery',
-  'Romance', 'Science Fiction', 'Thriller', 'War', 'Western',
-];
+// One route, four views. The hash names the view, so links and Back work.
+const VIEWS = {
+  taste: { title: 'Your taste', icon: Popcorn, description: 'How your films add up, and quick rounds to tune what we recommend.' },
+  badges: { title: 'Badges', icon: Award, description: 'What you have earned, and how close you are to the rest.' },
+  films: { title: 'Your films', icon: Clapperboard, description: 'The favourites behind your recommendations, and everything you have watched.' },
+  settings: { title: 'Settings', icon: Settings, description: 'What we recommend, your account and your data.' },
+};
 
 const MOVIES_PER_PAGE = 20;
 
-function useSubmit(fn) {
+function useSubmit(fn, done = 'Saved') {
   const [loading, setLoading] = useState(false);
   const [msg,     setMsg]     = useState('');
   const [err,     setErr]     = useState('');
   const submit = async (...args) => {
     setLoading(true); setMsg(''); setErr('');
-    try { await fn(...args); setMsg('Saved!'); setTimeout(() => setMsg(''), 3000); }
+    try { await fn(...args); setMsg(done); setTimeout(() => setMsg(''), 3000); }
     catch (e) { setErr(e.response?.data?.error || e.message || 'Error saving. Try again.'); }
     finally { setLoading(false); }
   };
   return { loading, msg, err, submit };
 }
 
-function MovieListEditor({ movieIds, onRemove, emptyText }) {
+function MovieListEditor({ movieIds, onRemove, emptyTitle, emptyText }) {
   const [movies, setMovies] = useState([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -49,36 +60,42 @@ function MovieListEditor({ movieIds, onRemove, emptyText }) {
     return () => { active = false; };
   }, [pageKey]);
 
-  if (!movieIds?.length) return <div style={{ color: 'var(--text-2)', fontSize: 13, padding: 12 }}>{emptyText}</div>;
+  if (!movieIds?.length) return <EmptyState icon={Clapperboard} title={emptyTitle}>{emptyText}</EmptyState>;
 
   return (
-    <>
-    <div className="movie-list-summary">{movieIds.length} movies · Page {currentPage} of {totalPages}</div>
-    {loading ? <div className="movie-list-status">Loading movies...</div> : movies.length === 0
-      ? <div className="movie-list-status">Movie details could not be loaded for this page.</div>
-      : <div className="movie-list-editor">
-      {movies.map(m => (
-        <div key={m.id} className="movie-list-item">
-          {m.poster_url
-            ? <img src={m.poster_url} alt="" className="movie-list-poster" />
-            : <div className="movie-list-poster placeholder" />
-          }
-          <div className="movie-list-info">
-            <div className="movie-list-title">{m.title}</div>
-            <div className="movie-list-meta">{m.year}{m.vote_average > 0 && ` • ${m.vote_average.toFixed(1)}`}</div>
-          </div>
-          <button className="btn-icon btn-remove" onClick={() => onRemove(m.id)} title="Remove">
-            <X size={14} />
-          </button>
+    <div>
+      <p className="note-sm">
+        {movieIds.length} {movieIds.length === 1 ? 'film' : 'films'}{totalPages > 1 && ` · Page ${currentPage} of ${totalPages}`}
+      </p>
+      {loading && <p className="note film-list-status" role="status"><LoaderCircle size={16} className="spin" /> Loading films…</p>}
+      {!loading && movies.length === 0 && <p className="note film-list-status">Film details could not be loaded for this page.</p>}
+      {!loading && movies.length > 0 && (
+        <ul className="film-list">
+          {movies.map(movie => (
+            <li key={movie.id}>
+              <PosterImage src={movie.poster_thumb_url || movie.poster_url} alt="" className="film-list-poster"
+                fallback={<span className="film-list-poster card-poster-fallback"><Clapperboard size={15} /></span>} />
+              <div>
+                <strong>{movie.title}</strong>
+                <span className="card-meta">
+                  {movie.vote_average > 0 && <span className="score"><Star size={12} fill="currentColor" /> {movie.vote_average.toFixed(1)}</span>}
+                  {movie.year && <span>{movie.year}</span>}
+                </span>
+              </div>
+              <button type="button" className="icon-btn" onClick={() => onRemove(movie.id)} aria-label={`Remove ${movie.title}`} title="Remove">
+                <X size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {totalPages > 1 && (
+        <div className="form-actions">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={15} /> Previous</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next <ChevronRight size={15} /></button>
         </div>
-      ))}
-    </div>}
-    {totalPages > 1 && <div className="movie-list-pages">
-      <button className="btn btn-secondary btn-sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
-      <span>{currentPage} / {totalPages}</span>
-      <button className="btn btn-secondary btn-sm" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
-    </div>}
-    </>
+      )}
+    </div>
   );
 }
 
@@ -89,22 +106,17 @@ function MovieSearch({ onAdd, excludeIds }) {
   const visibleResults = results.filter(movie => !excludeIds.includes(movie.id));
 
   return (
-    <div className="movie-search-wrap">
-      <div className="movie-search-input">
-        <Search size={14} />
-        <input className="input" placeholder="Search to add a movie..."
-          value={query}
-          onChange={e => { setQuery(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
-        />
-      </div>
+    <div className="film-search">
+      <SearchInput label="Search to add a film" placeholder="Search to add a film…"
+        value={query}
+        onChange={e => { setQuery(e.target.value); setOpen(true); }}
+        onFocus={() => setOpen(true)} />
       {open && visibleResults.length > 0 && (
-        <div className="movie-search-dropdown">
+        <div className="film-search-results material-panel">
           {visibleResults.map(m => (
-            <button key={m.id} className="movie-search-result"
+            <button key={m.id} type="button"
               onClick={() => { onAdd(m.id); setQuery(''); setOpen(false); }}>
-              <span className="movie-search-result-title">{m.title}</span>
-              <span className="movie-search-result-year">{m.year}</span>
+              <span>{m.title}</span><small>{m.year}</small>
             </button>
           ))}
         </div>
@@ -115,6 +127,9 @@ function MovieSearch({ onAdd, excludeIds }) {
 
 export default function ProfilePage() {
   const { user, refreshUser, changePassword } = useAuth();
+  const { hash } = useLocation();
+  const view = VIEWS[hash.slice(1)] ? hash.slice(1) : 'taste';
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [view]);
 
   const [name, setName] = useState({
     firstName: user?.firstName ?? '',
@@ -173,179 +188,102 @@ export default function ProfilePage() {
     if (passwords.newPass !== passwords.confirm) throw new Error('Passwords do not match');
     await changePassword({ currentPassword: passwords.current, newPassword: passwords.newPass });
     setPasswords({ current: '', newPass: '', confirm: '' });
-  });
-
-  const initials = user
-    ? `${user.firstName?.[0] ?? ''}${user.lastName?.[0] ?? ''}`.toUpperCase()
-    : '?';
+  }, 'Password updated');
 
   return (
-    <div className="page-enter">
-      <Navbar />
-      <div className="profile">
-        {/* Header */}
-        <div className="profile-header">
-          <div className="profile-avatar-lg">{initials}</div>
-          <div className="profile-name">{user?.firstName} {user?.lastName}</div>
-          <div className="profile-email">{user?.email}</div>
+    <AppShell theme={view}>
+      <PageHeader {...VIEWS[view]} />
+
+      {/* Hidden views stay mounted, so switching never loses an unsaved change. */}
+      <div className="cols" hidden={view !== 'films'}>
+        <Card title="Favourite films" icon={Bookmark} subtitle={`${favIds.length} of ${MAX_FAVOURITES} chosen`}>
+          <div className="stack">
+            <p className="note">
+              {favIds.length < MIN_FAVOURITES
+                ? `With at least ${MIN_FAVOURITES}, your recommendations fit you better.`
+                : `Your recommendations start from these. Keep at least ${MIN_FAVOURITES}.`}
+            </p>
+            {favIds.length < mostFavs && <MovieSearch onAdd={addFav} excludeIds={favIds} />}
+            <MovieListEditor movieIds={favIds} onRemove={removeFav} emptyTitle="No favourite films yet"
+              emptyText="Search above to add some." />
+            <SaveRow form={favSave} label="Save favourites" disabled={favIds.length < fewestFavs} />
+          </div>
+        </Card>
+
+        <Card title="Watched films" icon={Eye} subtitle="Changes here are saved at once">
+          <MovieListEditor movieIds={watchIds} onRemove={removeWatch} emptyTitle="No watched films yet"
+            emptyText="Mark a film as watched on its page and it appears here." />
+        </Card>
+      </div>
+
+      <div className="settings" hidden={view !== 'settings'}>
+        <h2 className="eyebrow">Recommendations</h2>
+        <div className="cols">
+          <div className="stack">
+            <Card title="Favourite genres" icon={Tags} tone="purple">
+              <div className="stack">
+                <Chips label="Favourite genres" options={GENRES} isSelected={g => genres.includes(g)} onToggle={toggleGenre} />
+                <SaveRow form={genreSave} label="Save genres" />
+              </div>
+            </Card>
+            <Card title="Viewing preferences" icon={SlidersHorizontal} tone="orange">
+              <div className="stack">
+                <Field label="How often do you watch?">
+                  {id => (
+                    <select id={id} className="input" value={prefs.watchingFrequency}
+                      onChange={e => setPrefs(p => ({ ...p, watchingFrequency: e.target.value }))}>
+                      <option value="daily">Every day</option>
+                      <option value="weekly">A few times a week</option>
+                      <option value="monthly">A few times a month</option>
+                    </select>
+                  )}
+                </Field>
+                <CheckRow title="Include watched films" hint="Recommend films you have already seen again"
+                  checked={prefs.includeWatched}
+                  onChange={e => setPrefs(p => ({ ...p, includeWatched: e.target.checked }))} />
+                <SaveRow form={prefsSave} label="Save preferences" />
+              </div>
+            </Card>
+          </div>
+          <Card title="Languages" icon={Languages} tone="teal">
+            <div className="stack">
+              <p className="note">We only recommend films made in these languages. Choose “Any language” to see films from everywhere.</p>
+              <LanguagePicker value={langs} onChange={setLangs} />
+              <SaveRow form={langSave} label="Save languages" />
+            </div>
+          </Card>
         </div>
 
-        <TasteProfile name={user?.firstName} version={`${user?.watchedMovies}|${user?.favoriteMovies}`} />
-
-        {/* Name */}
-        <div className="profile-section">
-          <div className="profile-section-title">Account Info</div>
-          <div className="profile-form">
-            <div className="profile-row">
-              <div className="field">
-                <label>First name</label>
-                <input className="input" value={name.firstName}
+        <h2 className="eyebrow">Your account</h2>
+        <div className="cols">
+          <Card title="Name" icon={UserRound} tone="blue" subtitle={user?.email}>
+            <div className="stack">
+              <div className="form-row">
+                <Field label="First name" value={name.firstName} autoComplete="given-name"
                   onChange={e => setName(n => ({ ...n, firstName: e.target.value }))} />
-              </div>
-              <div className="field">
-                <label>Last name</label>
-                <input className="input" value={name.lastName}
+                <Field label="Last name" value={name.lastName} autoComplete="family-name"
                   onChange={e => setName(n => ({ ...n, lastName: e.target.value }))} />
               </div>
+              <SaveRow form={profileSave} label="Save name" />
             </div>
-            {profileSave.err && <div className="error-banner">{profileSave.err}</div>}
-            <div className="profile-action">
-              {profileSave.msg && <span className="success-msg"><Check size={14} /> {profileSave.msg}</span>}
-              <button className="btn btn-primary btn-sm" onClick={profileSave.submit} disabled={profileSave.loading}>
-                {profileSave.loading ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Genres */}
-        <div className="profile-section">
-          <div className="profile-section-title">Favourite Genres</div>
-          <div className="genre-grid" style={{ marginBottom: 16 }}>
-            {GENRES.map(g => (
-              <button key={g} type="button"
-                className={`genre-chip ${genres.includes(g) ? 'selected' : ''}`}
-                onClick={() => toggleGenre(g)}
-              >{g}</button>
-            ))}
-          </div>
-          {genreSave.err && <div className="error-banner">{genreSave.err}</div>}
-          <div className="profile-action">
-            {genreSave.msg && <span className="success-msg"><Check size={14} /> {genreSave.msg}</span>}
-            <button className="btn btn-primary btn-sm" onClick={genreSave.submit} disabled={genreSave.loading}>
-              {genreSave.loading ? 'Saving…' : 'Save Genres'}
-            </button>
-          </div>
-        </div>
-
-        {/* Language Preferences */}
-        <div className="profile-section">
-          <div className="profile-section-title">Language Preferences</div>
-          <p style={{ color: 'var(--text-2)', fontSize: 13, marginBottom: 12 }}>
-            We only recommend films made in these languages. Choose “Any language” to see films from everywhere.
-          </p>
-          <div style={{ marginBottom: 16 }}><LanguagePicker value={langs} onChange={setLangs} /></div>
-          {langSave.err && <div className="error-banner">{langSave.err}</div>}
-          <div className="profile-action">
-            {langSave.msg && <span className="success-msg"><Check size={14} /> {langSave.msg}</span>}
-            <button className="btn btn-primary btn-sm" onClick={langSave.submit} disabled={langSave.loading}>
-              {langSave.loading ? 'Saving…' : 'Save Languages'}
-            </button>
-          </div>
-        </div>
-
-        {/* Favourite Movies */}
-        <div className="profile-section">
-          <div className="profile-section-title">Favourite Movies</div>
-          <p className="profile-note">
-            {favIds.length} of {MAX_FAVOURITES} chosen. {favIds.length < MIN_FAVOURITES
-              ? `With at least ${MIN_FAVOURITES}, your recommendations fit you better.`
-              : `Keep at least ${MIN_FAVOURITES}.`}
-          </p>
-          {favIds.length < mostFavs && <MovieSearch onAdd={addFav} excludeIds={favIds} />}
-          <MovieListEditor movieIds={favIds} onRemove={removeFav} emptyText="No favourite movies yet. Search above to add some!" />
-          {favSave.err && <div className="error-banner">{favSave.err}</div>}
-          <div className="profile-action">
-            {favSave.msg && <span className="success-msg"><Check size={14} /> {favSave.msg}</span>}
-            <button className="btn btn-primary btn-sm" onClick={favSave.submit}
-              disabled={favSave.loading || favIds.length < fewestFavs}>
-              {favSave.loading ? 'Saving…' : 'Save Favourites'}
-            </button>
-          </div>
-        </div>
-
-        {/* Watched Movies */}
-        <div className="profile-section">
-          <div className="profile-section-title">Watched Movies</div>
-          <MovieListEditor movieIds={watchIds} onRemove={removeWatch}
-            emptyText="No watched movies yet. Mark movies as watched from their detail page." />
-        </div>
-
-        {/* Preferences */}
-        <div className="profile-section">
-          <div className="profile-section-title">Preferences</div>
-          <div className="profile-form">
-            <div className="field">
-              <label>Watching frequency</label>
-              <select className="input" value={prefs.watchingFrequency}
-                onChange={e => setPrefs(p => ({ ...p, watchingFrequency: e.target.value }))}>
-                <option value="daily">Every day</option>
-                <option value="weekly">A few times a week</option>
-                <option value="monthly">A few times a month</option>
-              </select>
-            </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', padding: '12px 16px', background: 'var(--bg-3)', borderRadius: 'var(--r)', border: '1.5px solid var(--border)' }}>
-              <input type="checkbox" checked={prefs.includeWatched}
-                onChange={e => setPrefs(p => ({ ...p, includeWatched: e.target.checked }))} />
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>Include already-watched films</div>
-                <div style={{ fontSize: 12, color: 'var(--text-2)' }}>Re-recommend movies you have seen before</div>
-              </div>
-            </label>
-            {prefsSave.err && <div className="error-banner">{prefsSave.err}</div>}
-            <div className="profile-action">
-              {prefsSave.msg && <span className="success-msg"><Check size={14} /> {prefsSave.msg}</span>}
-              <button className="btn btn-primary btn-sm" onClick={prefsSave.submit} disabled={prefsSave.loading}>
-                {prefsSave.loading ? 'Saving…' : 'Save Preferences'}
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Change password */}
-        <div className="profile-section">
-          <div className="profile-section-title">Change Password</div>
-          <div className="profile-form">
-            <div className="field">
-              <label>Current password</label>
-              <input type="password" className="input" placeholder="••••••••"
-                value={passwords.current}
+          </Card>
+          <Card title="Password" icon={KeyRound} tone="gold">
+            <div className="stack">
+              <Field label="Current password" type="password" autoComplete="current-password" value={passwords.current}
                 onChange={e => setPasswords(p => ({ ...p, current: e.target.value }))} />
-            </div>
-            <div className="profile-row">
-              <div className="field">
-                <label>New password</label>
-                <input type="password" className="input" placeholder="Min. 8 characters"
-                  value={passwords.newPass}
-                  onChange={e => setPasswords(p => ({ ...p, newPass: e.target.value }))} />
+              <div className="form-row">
+                <Field label="New password" type="password" autoComplete="new-password" placeholder="Min. 8 characters"
+                  value={passwords.newPass} onChange={e => setPasswords(p => ({ ...p, newPass: e.target.value }))} />
+                <Field label="Confirm new password" type="password" autoComplete="new-password"
+                  value={passwords.confirm} onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))} />
               </div>
-              <div className="field">
-                <label>Confirm new</label>
-                <input type="password" className="input" placeholder="Repeat password"
-                  value={passwords.confirm}
-                  onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))} />
-              </div>
+              <SaveRow form={pwSave} label="Update password" busyLabel="Updating…" />
             </div>
-            {pwSave.err && <div className="error-banner">{pwSave.err}</div>}
-            <div className="profile-action">
-              {pwSave.msg && <span className="success-msg"><Check size={14} /> Password updated</span>}
-              <button className="btn btn-primary btn-sm" onClick={pwSave.submit} disabled={pwSave.loading}>
-                {pwSave.loading ? 'Updating…' : 'Update Password'}
-              </button>
-            </div>
-          </div>
+          </Card>
         </div>
       </div>
-    </div>
+
+      <TasteProfile name={user?.firstName} version={`${user?.watchedMovies}|${user?.favoriteMovies}`} view={view} />
+    </AppShell>
   );
 }

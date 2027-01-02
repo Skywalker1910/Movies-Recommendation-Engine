@@ -1,0 +1,100 @@
+/* ── Taste card ──────────────────────────────────────────────────────────── */
+.taste-card { display: grid; gap: 28px; padding: 32px; border: 1px solid #47314a; border-radius: var(--r-xl); background: radial-gradient(circle at 92% 0%, rgb(181 133 243 / .2), transparent 42%), linear-gradient(145deg, #2b2030, #1d191f 62%); }
+.taste-main h2 { max-width: 700px; margin-top: 10px; font-size: var(--text-hero); font-weight: 720; line-height: 1.08; letter-spacing: -.032em; }
+.taste-because { margin-top: 12px; color: #cfc6d3; font-size: 0.875rem; line-height: 1.6; }
+.taste-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.taste-stats .stat { border-color: rgb(255 255 255 / .1); background: rgb(0 0 0 / .25); }
+.taste-part h3 { margin-bottom: 14px; font-size: var(--text-section); font-weight: 600; letter-spacing: -.01em; }
+.taste-part .note-sm { margin-top: 14px; }
+.taste-card .note-sm { color: #a99fb0; }
+.taste-meter + .taste-meter { margin-top: 15px; }
+.taste-meter > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: var(--text-label); }
+.taste-meter > div:first-child span { display: inline-flex; align-items: center; gap: 8px; }
+.taste-meter svg { color: var(--accent); }
+.taste-meter strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.taste-meter p { margin-top: 5px; color: #a99fb0; font-size: var(--text-meta); }
+.taste-foot { padding-top: 18px; border-top: 1px solid rgb(255 255 255 / .1); }
+.taste-loading { height: 380px; border-radius: var(--r-xl); }
+@media (min-width: 900px) { .taste-card { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; } .taste-main, .taste-foot { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .taste-card { padding: 22px 18px; border-radius: var(--r-lg); } .taste-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+/* ── Badges ──────────────────────────────────────────────────────────────── */
+.badge-intro { max-width: 720px; margin-bottom: 16px; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; grid-auto-flow: dense; }
+.badge { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 16px 8px 14px; border: 1px solid transparent; border-radius: var(--r-md); background: none; text-align: center; transition: background-color var(--fast), border-color var(--fast); }
+.badge:hover { background: rgb(255 255 255 / .04); }
+.badge[aria-expanded='true'] { border-color: rgb(var(--accent-rgb) / .5); background: rgb(var(--accent-rgb) / .08); }
+.badge-name { margin-top: 6px; font-size: var(--text-label); font-weight: 550; line-height: 1.3; }
+.badge-count { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-subtle); font-size: var(--text-meta); font-variant-numeric: tabular-nums; }
+.badge.earned .badge-count { color: var(--accent); }
+/* The ring keeps its colour: it shows the progress. */
+.badge-art:not(.earned) .badge-face { filter: grayscale(1); opacity: .5; }
+.badge-track { stroke: rgb(255 255 255 / .14); }
+.badge-detail { grid-column: 1 / -1; padding: 18px 20px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--base); animation: rise .25s var(--ease); }
+.badge-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px 18px; margin-top: 14px; }
+.badge-films li { display: flex; align-items: center; gap: 9px; color: var(--ink-subtle); font-size: var(--text-label); }
+.badge-films li > svg { width: 14px; }
+.badge-films a { color: var(--ink-muted); }
+.badge-films a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.badge-films .seen svg { color: var(--success); }
+.badge-films .seen a { color: var(--ink); }
+@media (max-width: 480px) { .badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ── Profile: films and settings ─────────────────────────────────────────── */
+.film-list-status { display: flex; align-items: center; gap: 8px; padding: 18px 0; }
+.film-list { margin: 8px 0; }
+.film-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.film-list li > div { flex: 1; min-width: 0; }
+.film-list strong, .pick-list strong { display: block; font-size: 0.875rem; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+.film-list-poster { flex: none; width: 36px; height: 54px; border-radius: 6px; object-fit: cover; background: var(--raised); }
+.film-search { position: relative; }
+.film-search-results { position: absolute; inset: calc(100% + 6px) 0 auto; z-index: 20; max-height: 300px; padding: 6px; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow-overlay); }
+.film-search-results button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: none; font-size: 0.875rem; text-align: left; }
+.film-search-results button:hover { background: var(--overlay); }
+.film-search-results small { color: var(--ink-subtle); }
+
+.settings > .eyebrow { margin: 0 0 12px; }
+.settings > .cols + .eyebrow, .settings + .settings { margin-top: 32px; }
+.bullets { display: grid; gap: 8px; }
+.bullets li { position: relative; padding-left: 16px; }
+.bullets li::before { content: ''; position: absolute; top: .62em; left: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.bullets + .note { margin-top: 14px; }
+.stored-actions { margin-top: 18px; }
+.stored-actions > .note { flex: 1 1 260px; }
+
+/* ── Cards in the corner: quick round and new badge ──────────────────────── */
+/* A round often ends with a new badge, so the two never share a corner: on
+   phones the badge comes in under the top bar. */
+.round { position: fixed; right: 20px; bottom: 20px; z-index: var(--z-round); width: min(390px, calc(100vw - 24px)); }
+.badge-toast-area { position: fixed; bottom: 20px; left: 20px; z-index: var(--z-toast); width: min(390px, calc(100vw - 24px)); }
+.round, .badge-toast { border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-overlay); animation: rise .35s var(--ease); }
+.round { max-height: calc(100vh - 110px); padding: 16px; overflow-y: auto; font-size: 0.875rem; }
+.badge-toast { display: flex; align-items: center; gap: 14px; padding: 14px; }
+.badge-toast > div { flex: 1; min-width: 0; }
+.badge-toast strong { display: block; margin-top: 2px; font-size: var(--text-body); font-weight: 600; }
+.badge-toast .icon-btn { align-self: flex-start; }
+.badge-toast a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 1024px) { .in-app .badge-toast-area { left: calc(var(--rail) + 20px); } }
+@media (max-width: 1023px) {
+  .in-app .round { bottom: calc(var(--tabs) + 12px + env(safe-area-inset-bottom, 0px)); }
+  .badge-toast-area { top: calc(var(--bar) + 12px); bottom: auto; }
+}
+@media (max-width: 480px) { .round { right: 12px; } .badge-toast-area { left: 12px; } }
+.round-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.round-head strong { flex: 1; font-size: var(--text-section); font-weight: 600; letter-spacing: -.01em; }
+.round .steps { margin-bottom: 16px; }
+.round .note-sm { margin-top: 6px; }
+.round-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.round-film { display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left; }
+.round-film strong, .round-film small { display: block; }
+.round-film strong { font-weight: 600; line-height: 1.3; }
+.round-film small { color: var(--ink-muted); font-size: var(--text-meta); }
+.round-poster { flex: none; width: 62px; height: 93px; border-radius: var(--r-sm); object-fit: cover; background: var(--overlay); }
+.round-rating { margin-top: 14px; }
+.round-ask { font-weight: 600; }
+.round-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.round-pair button { min-width: 0; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: rgb(0 0 0 / .3); transition: border-color var(--fast), background-color var(--fast); }
+.round-pair button:hover:not(:disabled) { border-color: var(--accent); background: rgb(var(--accent-rgb) / .1); }
+.round-pair .round-film { flex-direction: column; gap: 10px; text-align: center; }
+.round-pair .round-poster { width: 84px; height: 126px; }
+.round-error { margin-top: 12px; color: var(--danger); font-size: var(--text-label); }
