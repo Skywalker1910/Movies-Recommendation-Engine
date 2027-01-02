@@ -6,6 +6,19 @@ Notebook: `data_science/notebooks/05_content_based.ipynb`
 
 Retrieve movies similar to a seed title without requiring user history. This model also provides a cold-start path for the hybrid system.
 
+## What the application serves
+
+The notebook below is the study. Since January 2027 the application builds its features from [Wikidata](https://www.wikidata.org) facts (CC0) instead, with `scripts/fetch_wikidata.py` and `scripts/build_content_features.py`: genre, director, cast, writer, composer, subject, series, company, country, language, source work, setting and short description. Genre, director and series count twice. Rows are matched to films by ID (`content_ids.npy`), which also ends the mix-up between films that share a title.
+
+Judged by MovieLens viewers, ranking from a user's liked films:
+
+| Features | NDCG@10, 2015 | NDCG@10, 2016 to 2017 | Liked together with their 10 nearest films | Films without features |
+|---|---|---|---|---|
+| Earlier, from TMDB details | 0.0139 | 0.0100 | 0.092 | 115 |
+| Wikidata | 0.0179 | 0.0156 | 0.107 | 2,536 |
+
+The weighting was chosen on 2015. Both are weak rankers on their own; their job is "similar films". The third column is the mean cosine similarity between the sets of people who liked a film and each of its ten nearest neighbours, over the most liked films.
+
 ## Representation
 
 The model fits TF-IDF to the `content_soup` field from the master catalog. The soup contains overview, normalized genres, director, top-three cast names, and keywords. It does not learn from user ratings.

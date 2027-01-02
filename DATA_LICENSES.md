@@ -18,9 +18,13 @@ How the project follows them:
 
 > F. Maxwell Harper and Joseph A. Konstan. 2015. The MovieLens Datasets: History and Context. ACM Transactions on Interactive Intelligent Systems 5, 4: 19:1–19:19. https://doi.org/10.1145/2827872
 
+## Wikidata
+
+The film text-similarity features are built from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) facts, released under CC0.
+
 ## TMDB
 
-The film metadata originates with TMDB, and the application calls the TMDB API for details and images. The application shows the TMDB logo and this notice: "This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+The film catalog, including the genres and languages used to filter and order results, originates with TMDB, and the application calls the TMDB API for details and images. The application shows the TMDB logo and this notice: "This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
 
 The [TMDB API terms](https://www.themoviedb.org/api-terms-of-use) also limit how long its content may be cached and restrict using it in machine learning applications. Read them before reusing this project.
 
