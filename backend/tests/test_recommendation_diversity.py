@@ -132,11 +132,11 @@ def test_content_scoring_seeds_resolve(client):
     from app.ml_service import _load, _score_content
     from app.movie_service import movie_service
 
-    print("\n=== Checking TF-IDF title resolution ===")
+    print("\n=== Checking content feature resolution ===")
 
     art = _load()
     assert art is not None, "ML artifacts failed to load"
-    title_to_idx = art["title_to_idx"]
+    content_row = art["content_row"]
     tmdb2movie = art["tmdb2movie"]
 
     test_movies = PROFILE_A["movies"] + PROFILE_B["movies"]
@@ -149,7 +149,7 @@ def test_content_scoring_seeds_resolve(client):
         tmdb_id = data[0]["id"]
         movie = movie_service.get_by_id(tmdb_id, enrich=False)
         catalog_title = movie.get("title", "") if movie else ""
-        in_tfidf = catalog_title in title_to_idx
+        in_tfidf = tmdb_id in content_row
         in_ml = tmdb_id in tmdb2movie
         mid = tmdb2movie.get(tmdb_id)
         print(f"  '{title}' -> TMDB {tmdb_id} -> catalog_title='{catalog_title}' "
@@ -159,10 +159,10 @@ def test_content_scoring_seeds_resolve(client):
     resolved = 0
     for tmdb_id in sample_tmdb_ids:
         movie = movie_service.get_by_id(int(tmdb_id), enrich=False)
-        if movie and movie.get("title", "") in title_to_idx:
+        if movie and int(tmdb_id) in content_row:
             resolved += 1
     print(f"\n  TF-IDF resolution rate (sample of 20): {resolved}/20")
-    print(f"  Total titles in TF-IDF index: {len(title_to_idx)}")
+    print(f"  Total films in TF-IDF index: {len(content_row)}")
     print(f"  Total TMDB->MovieLens mappings: {len(tmdb2movie)}")
 
 

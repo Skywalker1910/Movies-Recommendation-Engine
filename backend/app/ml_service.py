@@ -66,7 +66,7 @@ HF_REPO_ID = "Skywalker1910/movie-rec-models"
 _REQUIRED_FILES = [
     "funksvd_model.pkl", "user_item_matrix.npz",
     "user_id_map.pkl", "movie_id_map.pkl",
-    "tfidf_matrix.npz", "title_to_idx.pkl",
+    "tfidf_matrix.npz", "content_ids.npy",
 ]
 HYBRID_FILE = "hybrid_model.npz"
 # Pickled files can run code when loaded, so every file comes from one reviewed
@@ -138,28 +138,6 @@ _sys.modules.setdefault("__main__", _mod)
 _sys.modules["__main__"].FunkSVD = _FunkSVD
 
 
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
-def _rebuild_title_to_idx(expected_rows: int) -> dict:
-    """Rebuild title->row-index mapping from master_movies.parquet."""
-    master = pd.read_parquet(
-        PROCESSED_DIR / "master_movies.parquet", columns=["title"]
-    )
-    if len(master) != expected_rows:
-        logger.error("master_movies rows (%d) != tfidf rows (%d)", len(master), expected_rows)
-    mapping = {}
-    for idx, title in enumerate(master["title"]):
-        if pd.notna(title):
-            mapping[str(title)] = idx
-    try:
-        with open(MODELS_DIR / "title_to_idx.pkl", "wb") as f:
-            pickle.dump(mapping, f, protocol=pickle.HIGHEST_PROTOCOL)
-        logger.info("Rebuilt title_to_idx.pkl: %d entries", len(mapping))
-    except OSError:
-        logger.info("Rebuilt title_to_idx in memory (%d entries); models dir is read-only", len(mapping))
-    return mapping
-
-
 # ── Lazy state ────────────────────────────────────────────────────────────────
 
 _cache = {"loaded": False, "art": None}
@@ -184,16 +162,13 @@ def _load_artifacts():
     try:
         logger.info("Loading ML artefacts from %s", MODELS_DIR)
 
-        # ── TF-IDF (NB05) ────────────────────────────────────────────────────
+        # ── Text similarity (scripts/build_content_features.py) ──────────────
         # Unit-length rows, so a dot product is the cosine similarity.
         art["tfidf"] = normalize(sp.load_npz(MODELS_DIR / "tfidf_matrix.npz"))
-        try:
-            with open(MODELS_DIR / "title_to_idx.pkl", "rb") as f:
-                art["title_to_idx"] = pickle.load(f)
-        except Exception:
-            logger.warning("title_to_idx.pkl incompatible; rebuilding from master_movies")
-            art["title_to_idx"] = _rebuild_title_to_idx(art["tfidf"].shape[0])
-        art["idx_to_title"] = {v: k for k, v in art["title_to_idx"].items()}
+        art["content_ids"] = np.load(MODELS_DIR / "content_ids.npy", allow_pickle=False)
+        if len(art["content_ids"]) != art["tfidf"].shape[0]:
+            raise ValueError("content_ids.npy and tfidf_matrix.npz do not match")
+        art["content_row"] = {int(tmdb): row for row, tmdb in enumerate(art["content_ids"])}
 
         # ── MovieLens links + master popularity table ─────────────────────────
         links = pd.read_csv(DATA_DIR / "links.csv", usecols=["movieId", "tmdbId"])
@@ -384,42 +359,23 @@ def _score_content(fav_tmdb_ids, mids, art) -> dict:
         return {}
 
     tfidf = art["tfidf"]
-    title_to_idx = art["title_to_idx"]
-
-    # Find TF-IDF indices for favorite movies
-    seed_indices = []
-    for tmdb_id in fav_tmdb_ids:
-        movie = movie_service.get_by_id(int(tmdb_id), enrich=False)
-        if not movie:
-            continue
-        title = movie.get("title", "")
-        if title not in title_to_idx:
-            continue
-        seed_indices.append(int(title_to_idx[title]))
-
-    if not seed_indices:
+    content_row = art["content_row"]
+    seed_rows = [content_row[int(t)] for t in fav_tmdb_ids if int(t) in content_row]
+    if not seed_rows:
         return {}
 
     # Mean cosine similarity to all seeds. The dot product is linear, so average
     # the seed vectors first: one matrix product, however many favourites.
-    profile = sp.csr_matrix(tfidf[seed_indices].mean(axis=0))
+    profile = sp.csr_matrix(tfidf[seed_rows].mean(axis=0))
     agg_sim = (tfidf @ profile.T).toarray().ravel()
 
-    # Map candidate movieIds to TF-IDF row indices via title lookup
-    idx_to_title = art["idx_to_title"]
     scores = {}
     for mid in mids:
         tmdb = art["movie2tmdb"].get(mid)
         if not tmdb:
             continue
-        movie = movie_service.get_by_id(int(tmdb), enrich=False)
-        if not movie:
-            continue
-        title = movie.get("title", "")
-        if title not in title_to_idx:
-            scores[mid] = 0.0
-            continue
-        scores[mid] = float(agg_sim[int(title_to_idx[title])])
+        row = content_row.get(int(tmdb))
+        scores[mid] = float(agg_sim[row]) if row is not None else 0.0
 
     return _minmax(scores)
 
@@ -571,13 +527,13 @@ def get_model_inventory(load_artifacts: bool = False) -> dict:
             "purpose": "Recommendations related to favorite titles",
             "available": status["contentModelAvailable"] if load_artifacts else all(
                 (MODELS_DIR / name).exists()
-                for name in ("tfidf_matrix.npz", "title_to_idx.pkl")
+                for name in ("tfidf_matrix.npz", "content_ids.npy")
             ),
             "loaded": bool(status["contentModelAvailable"]),
             "configuration": {"similarity": "cosine"},
             "artifacts": [
                 artifact(MODELS_DIR / "tfidf_matrix.npz"),
-                artifact(MODELS_DIR / "title_to_idx.pkl"),
+                artifact(MODELS_DIR / "content_ids.npy"),
             ],
         },
         {
@@ -982,24 +938,21 @@ def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> l
     if not seeds:
         return []
 
-    tfidf        = art["tfidf"]
-    title_to_idx = art["title_to_idx"]
-    idx_to_title = art["idx_to_title"]
+    tfidf       = art["tfidf"]
+    content_row = art["content_row"]
 
     agg_sim     = None
     seed_titles = []
 
     for tmdb_id in seeds:
         movie = movie_service.get_by_id(int(tmdb_id), enrich=False)
-        if not movie:
+        row = content_row.get(int(tmdb_id))
+        # A film with no text has nothing to be similar to.
+        if not movie or row is None or not tfidf[row].nnz:
             continue
-        title = movie.get("title", "")
-        if title not in title_to_idx:
-            continue
-        idx = int(title_to_idx[title])
-        sim = cos_sim(tfidf[int(idx)], tfidf).flatten()
+        sim = cos_sim(tfidf[row], tfidf).flatten()
         agg_sim = sim if agg_sim is None else agg_sim + sim
-        seed_titles.append(title)
+        seed_titles.append(movie.get("title", ""))
 
     if agg_sim is None:
         return []
@@ -1013,16 +966,14 @@ def _recs_by_favorites(fav_tmdb, watched_tmdb, n, preferred_languages=None) -> l
     scored = sorted(enumerate(agg_sim), key=lambda x: x[1], reverse=True)
 
     excluded = set(fav_tmdb) | seen
-    title_to_tmdb = movie_service.title_to_id()
     ranked_movies = []
     for row_idx, score in scored:
         if len(ranked_movies) >= n:
             break
-        title = idx_to_title.get(row_idx)
-        if not title:
-            continue
-        tmdb_id = title_to_tmdb.get(title)
-        if tmdb_id is None or tmdb_id in excluded:
+        if score <= 0:
+            break
+        tmdb_id = int(art["content_ids"][row_idx])
+        if tmdb_id in excluded or movie_service.get_by_id(tmdb_id, enrich=False) is None:
             continue
         if lang_set and movie_service.language_of(tmdb_id) not in lang_set:
             continue

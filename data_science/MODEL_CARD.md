@@ -22,14 +22,14 @@ The models are trained on the MovieLens `ml-latest` dataset (generated 4 August 
 
 `user_item_matrix.npz` contains the ratings themselves, so publishing this repository would redistribute the dataset.
 
-The text features (`tfidf_matrix.npz`, `title_to_idx.pkl`) come from film metadata that originates with TMDB. TMDB's API terms restrict using its content in machine learning applications.
+The text features (`tfidf_matrix.npz`) are built from Wikidata, which is CC0. `content_ids.npy` holds the TMDB ID of each row, used to match rows to the application's catalog. Releases before `serving-2027-01-02` built the text features from TMDB metadata.
 
 ## Files
 
 | File | Used for |
 |---|---|
 | `hybrid_model.npz` | EASE + Mult-VAE + recency ranking for app users |
-| `tfidf_matrix.npz`, `title_to_idx.pkl` | Film text similarity |
+| `tfidf_matrix.npz`, `content_ids.npy` | Film text similarity |
 | `funksvd_model.pkl`, `user_item_matrix.npz`, `user_id_map.pkl`, `movie_id_map.pkl` | Accounts linked to a MovieLens user |
 | `experiments/` | Trained models that are compared in the project but not served |
 | Other files in the root | Earlier releases, not served |

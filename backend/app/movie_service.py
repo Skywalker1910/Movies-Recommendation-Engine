@@ -278,15 +278,6 @@ class MovieService:
             return None
         return _clean_scalar(row.get("original_language")) or "en"
 
-    def title_to_id(self) -> dict:
-        """Title to TMDB id; the first row wins when two movies share a title."""
-        self._load()
-        if getattr(self, "_title_ids_source", None) is not self.df:
-            unique = self.df.drop_duplicates("title")
-            self._title_ids = dict(zip(unique["title"], unique["id"].astype(int)))
-            self._title_ids_source = self.df
-        return self._title_ids
-
     @property
     def has_catalog(self) -> bool:
         """False before loading, and when the data files are missing."""

@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import pandas as pd
+import numpy as np
 import scipy.sparse as sp
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.preprocessing import normalize
@@ -143,8 +144,8 @@ class ScoringTests(unittest.TestCase):
         ]))
         self.art = {
             "tfidf": normalize(sp.csr_matrix(texts, dtype=float)),
-            "title_to_idx": {t: i for i, t in enumerate(titles)},
-            "idx_to_title": dict(enumerate(titles)),
+            "content_ids": np.array([100 + i for i in range(5)]),
+            "content_row": {100 + i: i for i in range(5)},
             "movie2tmdb": {i: 100 + i for i in range(5)},
         }
 
